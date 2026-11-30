@@ -5,6 +5,11 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- Stylus buttons (2026-11-30): found in the USB report with `tools/usb/button_sniffer.py`
+  (bit 0 of bytes 23 and 25); `touch_raw_driver` publishes `/touch/buttons` (sensor_msgs/Joy).
+  `touch_to_franka` (`buttons_enabled`): hold button 1 = clutch, press button 2 = toggle the
+  gripper on `/franka/gripper`; `franka_teleop` (`gripper_enabled`) drives the Franka Hand with
+  franky (grasp with `gripper_force`, open). Not yet tested on the robot.
 - Lower teleoperation lag (lab 2026-11-24): `franka_teleop` gain 15, 0.5 m/s, dynamics 0.15,
   50 Hz, new `max_accel` ramp: lag 0.33 s -> 0.07 s. Optional workspace axes, `min_height`,
   optional `control_mode: position`; `touch_to_franka` position-position coupling

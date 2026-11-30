@@ -34,3 +34,7 @@ franka_teleop:
     force_thresholds: [30.0, 30.0, 30.0, 30.0, 30.0, 30.0]          # [N] collision (franky default)
     go_home: false                  # true: at start-up move slowly to home_joints (robot MOVES)
     home_joints: [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]   # [rad] Franka "ready" pose
+    gripper_enabled: false          # true: Franka Hand on /franka/gripper (Bool: true close, false open)
+    gripper_speed: 0.05             # [m/s] finger speed
+    gripper_force: 20.0             # [N] grasp force
+    gripper_epsilon_outer: 0.1      # [m] grasp tolerance: any object narrower than the opening

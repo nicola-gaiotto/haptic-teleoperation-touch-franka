@@ -139,3 +139,39 @@ def limit_norm(f, max_norm):
     if n > max_norm > 0.0:
         return [v * max_norm / n for v in f]
     return list(f)
+
+
+class StylusButtons:
+    """Turns the raw stylus button states into clutch and gripper events.
+
+    Clutch button: hold to move the robot (engage on press, release on release), so the
+    robot stops as soon as the operator lets go. Gripper button: each press toggles the
+    gripper between open and closed. update() returns (clutch, gripper): clutch is True or
+    False on a change of the clutch button and None otherwise; gripper is True (close) or
+    False (open) on a press of the gripper button and None otherwise.
+    """
+
+    def __init__(self, clutch_index=0, gripper_index=1):
+        self.clutch_index = int(clutch_index)
+        self.gripper_index = int(gripper_index)
+        self._prev = None
+        self.gripper_closed = False
+
+    @staticmethod
+    def _get(buttons, i):
+        return bool(buttons[i]) if 0 <= i < len(buttons) else False
+
+    def update(self, buttons):
+        clutch = self._get(buttons, self.clutch_index)
+        grip = self._get(buttons, self.gripper_index)
+        if self._prev is None:
+            # First message: report a held clutch, never toggle the gripper.
+            self._prev = (clutch, grip)
+            return (True if clutch else None), None
+        clutch_event = clutch if clutch != self._prev[0] else None
+        grip_event = None
+        if grip and not self._prev[1]:
+            self.gripper_closed = not self.gripper_closed
+            grip_event = self.gripper_closed
+        self._prev = (clutch, grip)
+        return clutch_event, grip_event

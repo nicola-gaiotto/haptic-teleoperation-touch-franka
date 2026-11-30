@@ -95,3 +95,39 @@ class FrankyArm:
         with contextlib.suppress(Exception):
             self.robot.join_motion()
         self._stack.close()
+
+
+class FrankyGripper:
+    """Franka Hand through franky.Gripper (separate connection, no ROS here).
+
+    close() grasps whatever is between the fingers: target width 0 with a large outer
+    tolerance, so the grasp succeeds for any object narrower than the opening and the
+    fingers hold it with `force`. open() moves to the maximum width. Both are asynchronous;
+    busy() tells whether the last command is still running and result() returns its outcome.
+    """
+
+    def __init__(self, robot_ip):
+        self.gripper = franky.Gripper(robot_ip)
+        self._future = None
+
+    def busy(self):
+        return self._future is not None and not self._future.wait(0.0)
+
+    def result(self):
+        """True/False for the last finished command (then cleared), None otherwise."""
+        if self._future is None or not self._future.wait(0.0):
+            return None
+        ok = bool(self._future.get())
+        self._future = None
+        return ok
+
+    def close(self, speed, force, epsilon_outer=0.1):
+        self._future = self.gripper.grasp_async(0.0, float(speed), float(force),
+                                                epsilon_inner=0.005,
+                                                epsilon_outer=float(epsilon_outer))
+
+    def open(self, speed):
+        self._future = self.gripper.open_async(float(speed))
+
+    def width(self):
+        return float(self.gripper.width)

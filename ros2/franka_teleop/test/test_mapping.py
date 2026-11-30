@@ -99,3 +99,22 @@ def test_coupling_force():
     # limited to max_force
     f = coupling_force([0.5, 0.0, 0.5], [0.30, 0.0, 0.5], 50.0, max_force=0.7)
     assert abs(abs(f[0]) - 0.7) < 1e-9
+
+
+def test_stylus_buttons_clutch_hold_and_gripper_toggle():
+    from franka_teleop.mapping import StylusButtons
+    b = StylusButtons(clutch_index=0, gripper_index=1)
+    assert b.update([0, 0]) == (None, None)
+    assert b.update([1, 0]) == (True, None)      # clutch pressed -> engage
+    assert b.update([1, 0]) == (None, None)      # held: no new event
+    assert b.update([1, 1]) == (None, True)      # gripper press -> close
+    assert b.update([1, 1]) == (None, None)      # held: no toggle
+    assert b.update([0, 0]) == (False, None)     # clutch released; gripper release no event
+    assert b.update([0, 1]) == (None, False)     # second press -> open
+
+
+def test_stylus_buttons_first_message_never_toggles_gripper():
+    from franka_teleop.mapping import StylusButtons
+    b = StylusButtons()
+    assert b.update([1, 1]) == (True, None)
+    assert b.update([]) == (False, None)         # missing buttons read as not pressed

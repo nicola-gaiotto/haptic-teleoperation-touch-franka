@@ -41,6 +41,8 @@ Topics and services:
   publishes   /franka/workspace_centre              geometry_msgs/Point (box centre, when enabled)
   publishes   /franka/wrench_ext                    geometry_msgs/WrenchStamped, estimated external
                                                     wrench O_F_ext_hat_K (base frame), at wrench_rate
+  subscribes  /franka/gripper                       std_msgs/Bool, true = close (grasp), false =
+                                                    open; only with gripper_enabled
   service     /franka/recover                       std_srvs/Trigger
 
 Parameters: see config/franka_teleop.yaml.
@@ -55,7 +57,7 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
-from franka_teleop.franky_arm import FrankyArm
+from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
                                   apply_floor, limit_contact, limit_target_into_contact,
                                   position_to_velocity, ramp_velocity, twist_to_velocity)
@@ -108,6 +110,10 @@ class FrankaTeleop(Node):
         # by dynamics_factor. Only /franka/target is accepted.
         self.declare_parameter('control_mode', 'velocity')
         self.declare_parameter('pose_resend_threshold', 0.0005)   # [m] position mode
+        self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
+        self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
+        self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
+        self.declare_parameter('gripper_epsilon_outer', 0.1)   # [m] grasp: any width accepted
         # Max change of the commanded velocity [m/s^2] (0 = off). Lab 2026-11-24 (bags
         # lag1/lag2, dynamics_factor 0.3, rate 50): velocity steps were audible and a jump
         # from rest to 0.2 m/s triggered the 'joint_velocity_discontinuity' reflex.
@@ -146,6 +152,12 @@ class FrankaTeleop(Node):
             self.get_logger().info(
                 'Home reached. End effector at (' + ', '.join(f'{v:.3f}' for v in t) + ') m')
 
+        self._gripper = None
+        if bool(self.get_parameter('gripper_enabled').value) and not simulate:
+            self._gripper = FrankyGripper(robot_ip)
+            self.get_logger().info('Gripper connected: publish true/false on /franka/gripper '
+                                   'to close/open.')
+
         self._enabled = False
         self._error = ''
         self._centre = None          # workspace centre = position at enable time
@@ -171,6 +183,9 @@ class FrankaTeleop(Node):
         self._pub_wrench = self.create_publisher(WrenchStamped, '/franka/wrench_ext', 10)
         self._wrench_warned = False
         self.create_service(Trigger, '/franka/recover', self._on_recover)
+        if self._gripper is not None:
+            self.create_subscription(Bool, '/franka/gripper', self._on_gripper, 10)
+            self.create_timer(0.1, self._check_gripper)
 
         self.create_timer(1.0 / float(self.get_parameter('rate').value), self._on_timer)
         self.create_timer(1.0 / float(self.get_parameter('state_rate').value),
@@ -219,6 +234,37 @@ class FrankaTeleop(Node):
             self.get_logger().info(f'ENABLED. Workspace centre = ({c}) m')
         elif not msg.data and self._enabled:
             self._disable('disabled by /franka/enable')
+
+    def _on_gripper(self, msg):
+        # Works also while the arm is disabled: the gripper is a separate device.
+        if self._gripper.busy():
+            self.get_logger().warn('Gripper busy: command ignored.')
+            return
+        try:
+            if msg.data:
+                self._gripper.close(float(self.get_parameter('gripper_speed').value),
+                                    float(self.get_parameter('gripper_force').value),
+                                    float(self.get_parameter('gripper_epsilon_outer').value))
+                self.get_logger().info('Gripper: closing.')
+            else:
+                self._gripper.open(float(self.get_parameter('gripper_speed').value))
+                self.get_logger().info('Gripper: opening.')
+        except Exception as exc:     # noqa: BLE001 - report any franky error
+            self.get_logger().error(f'Gripper command failed: {exc}')
+
+    def _check_gripper(self):
+        try:
+            ok = self._gripper.result()
+        except Exception as exc:     # noqa: BLE001
+            self.get_logger().error(f'Gripper error: {exc}')
+            return
+        if ok is None:
+            return
+        w = self._gripper.width()
+        if ok:
+            self.get_logger().info(f'Gripper done, width {w * 1000:.1f} mm.')
+        else:
+            self.get_logger().warn(f'Gripper: no object grasped (width {w * 1000:.1f} mm).')
 
     def _on_recover(self, request, response):
         if self._enabled:
