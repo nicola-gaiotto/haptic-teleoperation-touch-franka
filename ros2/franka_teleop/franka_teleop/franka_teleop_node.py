@@ -377,6 +377,11 @@ class FrankaTeleop(Node):
         min_z = float(self.get_parameter('min_height').value)
         if min_z >= 0.0 and target[2] < min_z:
             target[2] = min_z
+        # Keep the target close to the robot: with a compliant controller (cartesian_impedance)
+        # the contact force is then at most stiffness x impedance_max_offset (lab 2026-11-30,
+        # imp2: a velocity reference kept moving into the contact and the force reached 30 N).
+        target = limit_offset(target, position,
+                              float(self.get_parameter('impedance_max_offset').value))
         limit = float(self.get_parameter('contact_force_limit').value)
         if limit > 0.0 and self._wrench_bias is not None:
             w = self._arm.external_wrench()[:3]
