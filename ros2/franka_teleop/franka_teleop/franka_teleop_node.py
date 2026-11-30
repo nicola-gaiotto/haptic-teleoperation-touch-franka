@@ -162,6 +162,8 @@ class FrankaTeleop(Node):
             motion_duration_ms=int(self.get_parameter('motion_duration_ms').value),
             cartesian_impedance=self._cartesian_impedance())
 
+        self._compliant = self._cartesian_impedance() is not None
+
         if bool(self.get_parameter('go_home').value):
             home = [float(v) for v in self.get_parameter('home_joints').value]
             self.get_logger().warn(
@@ -323,8 +325,19 @@ class FrankaTeleop(Node):
                 return
             if fresh_target:
                 target = clip_to_box(self._target, self._centre, half)
+                ref = position
+                if self._compliant:
+                    # Compliant robot (cartesian_impedance): close the loop on the commanded
+                    # reference, not on the measured position, and keep the target within
+                    # impedance_max_offset of the robot. Blocked by an object, the reference
+                    # then stops at most that far inside it: force <= stiffness x offset
+                    # (lab 2026-11-30, imp2: a loop on the measured position kept moving the
+                    # reference into a rigid bin, 15-35 N).
+                    target = limit_offset(
+                        target, position, float(self.get_parameter('impedance_max_offset').value))
+                    ref = self._arm.commanded_position()
                 vel = position_to_velocity(
-                    target, position, float(self.get_parameter('position_gain').value),
+                    target, ref, float(self.get_parameter('position_gain').value),
                     float(self.get_parameter('position_deadband').value))
             else:
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
