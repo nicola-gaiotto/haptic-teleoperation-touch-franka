@@ -27,6 +27,7 @@ Motor/encoder signs, measured with characterize_motors.py:
 Topics:
   publishes   /touch/joint_counts  std_msgs/Int32MultiArray  [enc0, enc1, enc2]
   publishes   /touch/encoders      std_msgs/Int32MultiArray  [enc0 .. enc5] (for phase 2)
+  publishes   /touch/buttons       sensor_msgs/Joy           stylus buttons [button 1 (near the tip), button 2]
   publishes   /touch/motor_cmd     std_msgs/Int32MultiArray  motor command (offset from 2048)
   subscribes  /touch/joint_target  std_msgs/Int32MultiArray  [t0, t1, t2]
   subscribes  /touch/enable        std_msgs/Bool
@@ -77,7 +78,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Point, PoseStamped, Vector3Stamped
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import JointState, Joy
 from std_msgs.msg import Bool, Int32MultiArray, String
 
 import numpy as np
@@ -113,6 +114,7 @@ class TouchUSB:
         usb.util.claim_interface(dev, 0)
         self.dev = dev
         self.counter = 0
+        self.buttons = (0, 0)
 
     def exchange(self, deltas):
         """Send one motor command (offsets from 2048) and read the device state.
@@ -129,6 +131,9 @@ class TouchUSB:
         except usb.core.USBTimeoutError:
             return None
         if len(data) >= 35 and data[0] == 0x0B:
+            # Stylus buttons, bit 0 of bytes 23 (button 1, near the tip) and 25 (button 2):
+            # found with tools/usb/button_sniffer.py on the lab Touch (2026-11-30).
+            self.buttons = (data[23] & 1, data[25] & 1)
             return struct.unpack('<13h', data[9:35])[:6]
         return None
 
@@ -362,6 +367,7 @@ class TouchRawDriver(Node):
         self.create_subscription(Point, '/touch/target', self._on_cartesian_target, 10)
         self.create_subscription(Vector3Stamped, '/touch/force', self._on_force, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force_rendered', 10)
+        self._pub_buttons = self.create_publisher(Joy, '/touch/buttons', 10)
 
         rate = float(self._p['publish_rate'])
         self.create_timer(1.0 / rate, self._on_publish)
@@ -530,6 +536,10 @@ class TouchRawDriver(Node):
         self._pub_joint.publish(Int32MultiArray(data=[int(e) for e in enc]))
         self._pub_enc.publish(Int32MultiArray(data=[int(e) for e in enc6]))
         self._pub_cmd.publish(Int32MultiArray(data=[int(d) for d in deltas]))
+        joy = Joy()
+        joy.header.stamp = self.get_clock().now().to_msg()
+        joy.buttons = [int(b) for b in self._usb.buttons]
+        self._pub_buttons.publish(joy)
         if self._kin is not None:
             q = self._kin.raw_to_q(enc)
             p = Kinematics.oh_to_ros(self._kin.fk(q))

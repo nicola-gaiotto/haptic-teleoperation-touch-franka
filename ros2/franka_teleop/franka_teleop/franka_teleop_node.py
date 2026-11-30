@@ -14,6 +14,12 @@ Two inputs, the most recent fresh one is used:
     v = position_gain * (target - position), clipped to the workspace box. The loop runs
     here, at `rate`, with the robot pose read at the same tick.
 
+Impedance mode (control_mode: impedance, 2026-11-30): instead of the velocity loop, the
+target is sent to franky as an ExponentialImpedanceMotion: the robot is pulled to it by a
+virtual spring (impedance_stiffness) computed from joint torques. In contact the force is
+about stiffness x (target - position), bounded by keeping the target within
+impedance_max_offset of the robot; contact_force_limit, max_speed and max_accel are not used.
+
 Safety behaviour:
   - starts DISABLED: the robot moves only after `/franka/enable` receives true;
   - linear velocity only (orientation fixed), norm limited to max_speed;
@@ -38,9 +44,13 @@ Topics and services:
   subscribes  /franka/enable                        std_msgs/Bool
   publishes   /franka/pose                          geometry_msgs/PoseStamped (frame base_frame)
   publishes   /franka/status                        std_msgs/String
+  publishes   /franka/reference                     geometry_msgs/Point, commanded pose O_T_EE_c
+                                                    (reference of the internal controller)
   publishes   /franka/workspace_centre              geometry_msgs/Point (box centre, when enabled)
   publishes   /franka/wrench_ext                    geometry_msgs/WrenchStamped, estimated external
                                                     wrench O_F_ext_hat_K (base frame), at wrench_rate
+  subscribes  /franka/gripper                       std_msgs/Bool, true = close (grasp), false =
+                                                    open; only with gripper_enabled
   service     /franka/recover                       std_srvs/Trigger
 
 Parameters: see config/franka_teleop.yaml.
@@ -55,10 +65,11 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
-from franka_teleop.franky_arm import FrankyArm
+from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
                                   apply_floor, limit_contact, limit_target_into_contact,
-                                  position_to_velocity, ramp_velocity, twist_to_velocity)
+                                  limit_offset, position_to_velocity, ramp_velocity,
+                                  twist_to_velocity)
 
 
 class FrankaTeleop(Node):
@@ -108,6 +119,21 @@ class FrankaTeleop(Node):
         # by dynamics_factor. Only /franka/target is accepted.
         self.declare_parameter('control_mode', 'velocity')
         self.declare_parameter('pose_resend_threshold', 0.0005)   # [m] position mode
+        # Impedance mode (control_mode: impedance): the robot is pulled to the target by a
+        # virtual spring; in contact the force is about stiffness x (target - position), and
+        # the target is kept within impedance_max_offset of the robot (force bound).
+        self.declare_parameter('impedance_stiffness', 300.0)        # [N/m]
+        self.declare_parameter('impedance_rot_stiffness', 30.0)     # [N m/rad]
+        self.declare_parameter('impedance_decay', 0.01)             # target filter per 1 ms
+        self.declare_parameter('impedance_max_offset', 0.03)        # [m]
+        # libfranka internal Cartesian impedance (empty = default joint impedance controller):
+        # [Kx, Ky, Kz N/m, Krx, Kry, Krz N m/rad], e.g. [300, 300, 300, 30, 30, 30]. Used with
+        # control_mode velocity or position: smooth motion generator, compliant robot.
+        self.declare_parameter('cartesian_impedance', [0.0])
+        self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
+        self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
+        self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
+        self.declare_parameter('gripper_epsilon_outer', 0.1)   # [m] grasp: any width accepted
         # Max change of the commanded velocity [m/s^2] (0 = off). Lab 2026-11-24 (bags
         # lag1/lag2, dynamics_factor 0.3, rate 50): velocity steps were audible and a jump
         # from rest to 0.2 m/s triggered the 'joint_velocity_discontinuity' reflex.
@@ -135,7 +161,10 @@ class FrankaTeleop(Node):
             dynamics_factor=float(self.get_parameter('dynamics_factor').value),
             torque_thresholds=[float(v) for v in self.get_parameter('torque_thresholds').value],
             force_thresholds=[float(v) for v in self.get_parameter('force_thresholds').value],
-            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value))
+            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value),
+            cartesian_impedance=self._cartesian_impedance())
+
+        self._compliant = self._cartesian_impedance() is not None
 
         if bool(self.get_parameter('go_home').value):
             home = [float(v) for v in self.get_parameter('home_joints').value]
@@ -145,6 +174,12 @@ class FrankaTeleop(Node):
             t, _ = self._arm.pose()
             self.get_logger().info(
                 'Home reached. End effector at (' + ', '.join(f'{v:.3f}' for v in t) + ') m')
+
+        self._gripper = None
+        if bool(self.get_parameter('gripper_enabled').value) and not simulate:
+            self._gripper = FrankyGripper(robot_ip)
+            self.get_logger().info('Gripper connected: publish true/false on /franka/gripper '
+                                   'to close/open.')
 
         self._enabled = False
         self._error = ''
@@ -168,9 +203,13 @@ class FrankaTeleop(Node):
         self._pub_pose = self.create_publisher(PoseStamped, '/franka/pose', 10)
         self._pub_status = self.create_publisher(String, '/franka/status', 10)
         self._pub_centre = self.create_publisher(Point, '/franka/workspace_centre', 10)
+        self._pub_ref = self.create_publisher(Point, '/franka/reference', 10)
         self._pub_wrench = self.create_publisher(WrenchStamped, '/franka/wrench_ext', 10)
         self._wrench_warned = False
         self.create_service(Trigger, '/franka/recover', self._on_recover)
+        if self._gripper is not None:
+            self.create_subscription(Bool, '/franka/gripper', self._on_gripper, 10)
+            self.create_timer(0.1, self._check_gripper)
 
         self.create_timer(1.0 / float(self.get_parameter('rate').value), self._on_timer)
         self.create_timer(1.0 / float(self.get_parameter('state_rate').value),
@@ -220,6 +259,37 @@ class FrankaTeleop(Node):
         elif not msg.data and self._enabled:
             self._disable('disabled by /franka/enable')
 
+    def _on_gripper(self, msg):
+        # Works also while the arm is disabled: the gripper is a separate device.
+        if self._gripper.busy():
+            self.get_logger().warn('Gripper busy: command ignored.')
+            return
+        try:
+            if msg.data:
+                self._gripper.close(float(self.get_parameter('gripper_speed').value),
+                                    float(self.get_parameter('gripper_force').value),
+                                    float(self.get_parameter('gripper_epsilon_outer').value))
+                self.get_logger().info('Gripper: closing.')
+            else:
+                self._gripper.open(float(self.get_parameter('gripper_speed').value))
+                self.get_logger().info('Gripper: opening.')
+        except Exception as exc:     # noqa: BLE001 - report any franky error
+            self.get_logger().error(f'Gripper command failed: {exc}')
+
+    def _check_gripper(self):
+        try:
+            ok = self._gripper.result()
+        except Exception as exc:     # noqa: BLE001
+            self.get_logger().error(f'Gripper error: {exc}')
+            return
+        if ok is None:
+            return
+        w = self._gripper.width()
+        if ok:
+            self.get_logger().info(f'Gripper done, width {w * 1000:.1f} mm.')
+        else:
+            self.get_logger().warn(f'Gripper: no object grasped (width {w * 1000:.1f} mm).')
+
     def _on_recover(self, request, response):
         if self._enabled:
             response.success, response.message = False, 'Disable the robot first.'
@@ -249,13 +319,28 @@ class FrankaTeleop(Node):
         try:
             position, _ = self._arm.pose()
             half = [float(v) for v in self.get_parameter('workspace_half_size').value]
-            if str(self.get_parameter('control_mode').value) == 'position':
+            mode = str(self.get_parameter('control_mode').value)
+            if mode == 'position':
                 self._position_step(position, half, fresh_target)
+                return
+            if mode == 'impedance':
+                self._impedance_step(position, half, fresh_target)
                 return
             if fresh_target:
                 target = clip_to_box(self._target, self._centre, half)
+                ref = position
+                if self._compliant:
+                    # Compliant robot (cartesian_impedance): close the loop on the commanded
+                    # reference, not on the measured position, and keep the target within
+                    # impedance_max_offset of the robot. Blocked by an object, the reference
+                    # then stops at most that far inside it: force <= stiffness x offset
+                    # (lab 2026-11-30, imp2: a loop on the measured position kept moving the
+                    # reference into a rigid bin, 15-35 N).
+                    target = limit_offset(
+                        target, position, float(self.get_parameter('impedance_max_offset').value))
+                    ref = self._arm.commanded_position()
                 vel = position_to_velocity(
-                    target, position, float(self.get_parameter('position_gain').value),
+                    target, ref, float(self.get_parameter('position_gain').value),
                     float(self.get_parameter('position_deadband').value))
             else:
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
@@ -308,6 +393,11 @@ class FrankaTeleop(Node):
         min_z = float(self.get_parameter('min_height').value)
         if min_z >= 0.0 and target[2] < min_z:
             target[2] = min_z
+        # Keep the target close to the robot: with a compliant controller (cartesian_impedance)
+        # the contact force is then at most stiffness x impedance_max_offset (lab 2026-11-30,
+        # imp2: a velocity reference kept moving into the contact and the force reached 30 N).
+        target = limit_offset(target, position,
+                              float(self.get_parameter('impedance_max_offset').value))
         limit = float(self.get_parameter('contact_force_limit').value)
         if limit > 0.0 and self._wrench_bias is not None:
             w = self._arm.external_wrench()[:3]
@@ -325,6 +415,43 @@ class FrankaTeleop(Node):
         self._pose_sent = list(target)
         self._moving = True
 
+    def _cartesian_impedance(self):
+        k = [float(v) for v in self.get_parameter('cartesian_impedance').value]
+        if len(k) != 6 or min(k) <= 0.0:
+            return None
+        self.get_logger().warn('Internal Cartesian impedance controller, stiffness '
+                               + str(k))
+        return k
+
+    def _send_impedance(self, target):
+        self._arm.send_impedance(
+            target, self._quat,
+            float(self.get_parameter('impedance_stiffness').value),
+            float(self.get_parameter('impedance_rot_stiffness').value),
+            float(self.get_parameter('impedance_decay').value))
+
+    def _impedance_step(self, position, half, fresh_target):
+        """Impedance mode: send the (limited) target as the spring anchor. The contact force
+        is bounded by stiffness x impedance_max_offset; contact_force_limit is not used."""
+        if not fresh_target:
+            if self._moving or self._pose_sent is None:   # hold where the robot is
+                self._send_impedance(position)
+                self._moving = False
+                self._pose_sent = list(position)
+            return
+        target = clip_to_box(self._target, self._centre, half)
+        min_z = float(self.get_parameter('min_height').value)
+        if min_z >= 0.0 and target[2] < min_z:
+            target[2] = min_z
+        target = limit_offset(target, position,
+                              float(self.get_parameter('impedance_max_offset').value))
+        thr = float(self.get_parameter('pose_resend_threshold').value)
+        if self._pose_sent is not None and math.dist(target, self._pose_sent) < thr:
+            return
+        self._send_impedance(target)
+        self._pose_sent = list(target)
+        self._moving = True
+
     # ------------------------------------------------------------------ helpers
     def _disable(self, reason):
         self._enabled = False
@@ -335,9 +462,11 @@ class FrankaTeleop(Node):
         self._last_target = None
         if not self._error:
             try:
-                if (str(self.get_parameter('control_mode').value) == 'position'
-                        and self._quat is not None):
+                mode = str(self.get_parameter('control_mode').value)
+                if mode == 'position' and self._quat is not None:
                     self._arm.send_pose(self._arm.pose()[0], self._quat)   # hold, same type
+                elif mode == 'impedance' and self._quat is not None:
+                    self._send_impedance(self._arm.pose()[0])             # hold, same type
                 else:
                     self._arm.stop()
             except Exception as exc:  # noqa: BLE001
@@ -356,6 +485,11 @@ class FrankaTeleop(Node):
         (msg.pose.orientation.x, msg.pose.orientation.y,
          msg.pose.orientation.z, msg.pose.orientation.w) = q
         self._pub_pose.publish(msg)
+        try:
+            r = self._arm.commanded_position()
+            self._pub_ref.publish(Point(x=r[0], y=r[1], z=r[2]))
+        except Exception:            # noqa: BLE001 - not available (e.g. sim)
+            pass
         state = 'ERROR: ' + self._error if self._error else (
             'enabled' if self._enabled else 'disabled')
         self._pub_status.publish(String(data=state))

@@ -20,7 +20,8 @@ import franky
 class FrankyArm:
 
     def __init__(self, robot_ip, simulate=False, visualize=True, dynamics_factor=0.05,
-                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150):
+                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150,
+                 cartesian_impedance=None):
         self._stack = contextlib.ExitStack()
         self._duration = franky.Duration(int(motion_duration_ms))
         if simulate:
@@ -35,8 +36,17 @@ class FrankyArm:
                                       realtime_config=franky.RealtimeConfig.Ignore)
         else:
             # RealtimeConfig.Enforce (default): fails if the PC has no real-time kernel.
-            self.robot = franky.Robot(robot_ip)
+            if cartesian_impedance:
+                # libfranka's internal controller in Cartesian impedance mode, with the given
+                # stiffness [N/m x3, N m/rad x3]: pose/velocity motions stay smooth (motion
+                # generator), but the robot complies when blocked.
+                self.robot = franky.Robot(robot_ip,
+                                          controller_mode=franky.ControllerMode.CartesianImpedance)
+            else:
+                self.robot = franky.Robot(robot_ip)
         self.robot.relative_dynamics_factor = float(dynamics_factor)
+        if cartesian_impedance and not simulate:
+            self.robot.set_cartesian_impedance([float(v) for v in cartesian_impedance])
         if torque_thresholds is not None and force_thresholds is not None:
             self.robot.set_collision_behavior(list(torque_thresholds), list(force_thresholds))
 
@@ -56,6 +66,23 @@ class FrankyArm:
         import numpy as np
         target = franky.Affine(np.array(position, dtype=float), np.array(quaternion, dtype=float))
         motion = franky.CartesianMotion(target, franky.ReferenceType.Absolute)
+        self.robot.move(motion, asynchronous=True)
+
+    def send_impedance(self, position, quaternion, translational_stiffness,
+                       rotational_stiffness, exponential_decay):
+        """Start (or replace) a Cartesian impedance motion towards the absolute pose
+        position [m] / quaternion [x, y, z, w]. The robot is pulled to the pose by a virtual
+        spring (translational_stiffness [N/m], rotational_stiffness [N m/rad]) with critical
+        damping, computed by franky from joint torques at 1 kHz; the target is low-pass filtered
+        inside franky (exponential_decay per 1 ms step). The motion has no end: it keeps
+        holding the last pose until replaced. Raises a stored motion exception, if any."""
+        import numpy as np
+        target = franky.Affine(np.array(position, dtype=float), np.array(quaternion, dtype=float))
+        motion = franky.ExponentialImpedanceMotion(
+            target, franky.ReferenceType.Absolute,
+            translational_stiffness=float(translational_stiffness),
+            rotational_stiffness=float(rotational_stiffness),
+            exponential_decay=float(exponential_decay))
         self.robot.move(motion, asynchronous=True)
 
     def move_joints(self, q):
@@ -83,6 +110,11 @@ class FrankyArm:
         p = self.robot.current_cartesian_state.pose.end_effector_pose
         return [float(v) for v in p.translation], [float(v) for v in p.quaternion]
 
+    def commanded_position(self):
+        """Last end-effector position commanded by the motion generator (O_T_EE_c) [m]: the
+        reference the internal controller pulls the robot towards."""
+        return [float(v) for v in self.robot.state.O_T_EE_c.translation]
+
     def external_wrench(self):
         """Estimated external wrench on the end effector, O_F_ext_hat_K: [Fx, Fy, Fz] in N
         and [Mx, My, Mz] in N m, base frame (libfranka convention)."""
@@ -95,3 +127,39 @@ class FrankyArm:
         with contextlib.suppress(Exception):
             self.robot.join_motion()
         self._stack.close()
+
+
+class FrankyGripper:
+    """Franka Hand through franky.Gripper (separate connection, no ROS here).
+
+    close() grasps whatever is between the fingers: target width 0 with a large outer
+    tolerance, so the grasp succeeds for any object narrower than the opening and the
+    fingers hold it with `force`. open() moves to the maximum width. Both are asynchronous;
+    busy() tells whether the last command is still running and result() returns its outcome.
+    """
+
+    def __init__(self, robot_ip):
+        self.gripper = franky.Gripper(robot_ip)
+        self._future = None
+
+    def busy(self):
+        return self._future is not None and not self._future.wait(0.0)
+
+    def result(self):
+        """True/False for the last finished command (then cleared), None otherwise."""
+        if self._future is None or not self._future.wait(0.0):
+            return None
+        ok = bool(self._future.get())
+        self._future = None
+        return ok
+
+    def close(self, speed, force, epsilon_outer=0.1):
+        self._future = self.gripper.grasp_async(0.0, float(speed), float(force),
+                                                epsilon_inner=0.005,
+                                                epsilon_outer=float(epsilon_outer))
+
+    def open(self, speed):
+        self._future = self.gripper.open_async(float(speed))
+
+    def width(self):
+        return float(self.gripper.width)

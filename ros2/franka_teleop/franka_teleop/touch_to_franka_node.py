@@ -21,6 +21,9 @@ Topics:
   subscribes  /touch/pose        geometry_msgs/PoseStamped (touch_base: x right, y forward, z up)
   subscribes  /franka/pose       geometry_msgs/PoseStamped (robot base frame)
   subscribes  <clutch_topic>     std_msgs/Bool   (default /touch_to_franka/clutch)
+  subscribes  /touch/buttons     sensor_msgs/Joy (if buttons_enabled): hold clutch_button =
+                                 clutch engaged; each press of gripper_button toggles the gripper
+  publishes   <gripper_topic>    std_msgs/Bool (default /franka/gripper), true = close
   publishes   <target_topic>     geometry_msgs/Point (default /franka/target), at `rate`
   publishes   /franka/cmd_vel    geometry_msgs/Twist (zero, once, on release)
   publishes   /touch_to_franka/status  std_msgs/String  'released' or 'engaged'
@@ -48,10 +51,11 @@ import rclpy
 from geometry_msgs.msg import Point, PoseStamped, Twist, Vector3Stamped, WrenchStamped
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, String
 
-from franka_teleop.mapping import (ClutchMapping, ForceFeedback, coupling_force, limit_norm,
-                                   wall_force)
+from franka_teleop.mapping import (ClutchMapping, ForceFeedback, StylusButtons, coupling_force,
+                                   limit_norm, wall_force)
 
 
 class TouchToFranka(Node):
@@ -82,6 +86,12 @@ class TouchToFranka(Node):
         self.declare_parameter('pp_stiffness', 50.0)          # [N/m] at the stylus
         self.declare_parameter('pp_deadband', 0.005)          # [m] tracking error, robot side
         self.declare_parameter('pp_timeout', 0.05)            # [s] max age of /franka/pose
+        # Stylus buttons (/touch/buttons from touch_raw_driver): hold one as clutch, press the
+        # other to toggle the gripper (published on gripper_topic for franka_teleop).
+        self.declare_parameter('buttons_enabled', False)
+        self.declare_parameter('clutch_button', 0)            # 0 = button 1, near the tip
+        self.declare_parameter('gripper_button', 1)
+        self.declare_parameter('gripper_topic', '/franka/gripper')
 
         self._map = ClutchMapping(float(self.get_parameter('scale').value),
                                   float(self.get_parameter('yaw_deg').value))
@@ -109,6 +119,16 @@ class TouchToFranka(Node):
         self.create_subscription(Point, '/franka/workspace_centre', self._on_centre, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force', 10)
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
+        self._buttons = None
+        if bool(self.get_parameter('buttons_enabled').value):
+            self._buttons = StylusButtons(int(self.get_parameter('clutch_button').value),
+                                          int(self.get_parameter('gripper_button').value))
+            self._pub_gripper = self.create_publisher(
+                Bool, str(self.get_parameter('gripper_topic').value), 10)
+            self.create_subscription(Joy, '/touch/buttons', self._on_buttons, 10)
+            self.get_logger().info(
+                f'Stylus buttons: hold button {self._buttons.clutch_index + 1} to move the robot, '
+                f'press button {self._buttons.gripper_index + 1} to close/open the gripper.')
         self.create_timer(1.0 / float(self.get_parameter('rate').value), self._on_timer)
         self.create_timer(0.2, self._publish_status)
         self.get_logger().info(
@@ -188,6 +208,14 @@ class TouchToFranka(Node):
             self.get_logger().info(f'ENGAGED. Touch origin ({t}) m, Franka origin ({f}) m')
         elif not msg.data and self._map.engaged:
             self._release('clutch released')
+
+    def _on_buttons(self, msg):
+        clutch, grip = self._buttons.update(list(msg.buttons))
+        if clutch is not None:
+            self._on_clutch(Bool(data=clutch))
+        if grip is not None:
+            self._pub_gripper.publish(Bool(data=grip))
+            self.get_logger().info('Gripper: ' + ('CLOSE' if grip else 'OPEN'))
 
     def _release(self, reason):
         self._map.release()

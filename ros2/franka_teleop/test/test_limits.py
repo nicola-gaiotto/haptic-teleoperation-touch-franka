@@ -112,3 +112,11 @@ def test_limit_target_into_contact():
     assert limit_target_into_contact([0.3, 0.0, 0.42], pos, [0.0, 0.0, 12.0], 10.0)[1] is False
     # below the limit: unchanged
     assert limit_target_into_contact([0.3, 0.0, 0.38], pos, [0.0, 0.0, 8.0], 10.0)[1] is False
+
+
+def test_limit_offset_bounds_distance_to_robot():
+    from franka_teleop.limits import limit_offset
+    assert limit_offset([0.01, 0.0, 0.0], [0.0, 0.0, 0.0], 0.03) == [0.01, 0.0, 0.0]
+    out = limit_offset([0.0, 0.0, -0.10], [0.0, 0.0, 0.0], 0.03)
+    assert abs(out[2] + 0.03) < 1e-12 and out[0] == 0.0
+    assert limit_offset([1.0, 1.0, 1.0], [0.0, 0.0, 0.0], 0.0) == [1.0, 1.0, 1.0]

@@ -20,7 +20,11 @@ franka_teleop:
     min_height: 0.10                # [m] base frame: no motion down below it (negative = off)
     rate: 20.0                      # [Hz] rate of the velocity motions
     max_accel: 2.0                  # [m/s^2] max change of the commanded velocity (0 = off)
-    control_mode: velocity          # velocity | position (target pose sent to franky)
+    control_mode: velocity          # velocity | position (target pose sent to franky) | impedance
+    impedance_stiffness: 300.0      # [N/m] impedance mode: contact force ~ stiffness x offset
+    impedance_rot_stiffness: 30.0   # [N m/rad] keeps the orientation fixed
+    impedance_decay: 0.01           # franky target filter per 1 ms step (0.01 -> ~0.1 s)
+    impedance_max_offset: 0.03      # [m] target kept this close to the robot (force bound)
     pose_resend_threshold: 0.0005   # [m] position mode: resend only if the target moved more
     cmd_timeout: 0.55               # [s] must exceed the keyboard auto-repeat delay
     motion_duration_ms: 150         # each command is held this long, then the robot stops
@@ -34,3 +38,8 @@ franka_teleop:
     force_thresholds: [30.0, 30.0, 30.0, 30.0, 30.0, 30.0]          # [N] collision (franky default)
     go_home: false                  # true: at start-up move slowly to home_joints (robot MOVES)
     home_joints: [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]   # [rad] Franka "ready" pose
+    gripper_enabled: false          # true: Franka Hand on /franka/gripper (Bool: true close, false open)
+    gripper_speed: 0.05             # [m/s] finger speed
+    gripper_force: 20.0             # [N] grasp force
+    gripper_epsilon_outer: 0.1      # [m] grasp tolerance: any object narrower than the opening
+    cartesian_impedance: [0.0]      # [Kx,Ky,Kz N/m, Krx,Kry,Krz Nm/rad]: libfranka internal Cartesian impedance (e.g. [300,300,300,30,30,30]); [0.0] = default

@@ -140,3 +140,15 @@ def limit_contact(vel, f_env, limit, backoff_gain=0.0, max_backoff=0.005,
         return list(vel), False
     away = min(max(backoff_gain, 0.0) * max(n - limit, 0.0), max(max_backoff, 0.0))
     return [v + (away - vn) * c for v, c in zip(vel, u)], True
+
+
+def limit_offset(target, position, max_offset):
+    """Move target towards position so that it is at most max_offset [m] away (no limit if
+    max_offset <= 0). In impedance mode the spring force is stiffness x offset, so this bounds
+    the force the robot can apply, in free motion and in contact."""
+    d = [t - p for t, p in zip(target, position)]
+    n = math.sqrt(sum(v * v for v in d))
+    if max_offset <= 0.0 or n <= max_offset:
+        return list(target)
+    k = max_offset / n
+    return [p + k * v for p, v in zip(position, d)]
