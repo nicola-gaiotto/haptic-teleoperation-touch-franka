@@ -58,6 +58,23 @@ class FrankyArm:
         motion = franky.CartesianMotion(target, franky.ReferenceType.Absolute)
         self.robot.move(motion, asynchronous=True)
 
+    def send_impedance(self, position, quaternion, translational_stiffness,
+                       rotational_stiffness, exponential_decay):
+        """Start (or replace) a Cartesian impedance motion towards the absolute pose
+        position [m] / quaternion [x, y, z, w]. The robot is pulled to the pose by a virtual
+        spring (translational_stiffness [N/m], rotational_stiffness [N m/rad]) with critical
+        damping, computed by franky from joint torques at 1 kHz; the target is low-pass filtered
+        inside franky (exponential_decay per 1 ms step). The motion has no end: it keeps
+        holding the last pose until replaced. Raises a stored motion exception, if any."""
+        import numpy as np
+        target = franky.Affine(np.array(position, dtype=float), np.array(quaternion, dtype=float))
+        motion = franky.ExponentialImpedanceMotion(
+            target, franky.ReferenceType.Absolute,
+            translational_stiffness=float(translational_stiffness),
+            rotational_stiffness=float(rotational_stiffness),
+            exponential_decay=float(exponential_decay))
+        self.robot.move(motion, asynchronous=True)
+
     def move_joints(self, q):
         """Blocking joint motion to the absolute joint positions q [rad] (7 values), at the
         global dynamics factor. Used to start teleoperation from a well-conditioned pose."""

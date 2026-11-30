@@ -14,6 +14,12 @@ Two inputs, the most recent fresh one is used:
     v = position_gain * (target - position), clipped to the workspace box. The loop runs
     here, at `rate`, with the robot pose read at the same tick.
 
+Impedance mode (control_mode: impedance, 2026-11-30): instead of the velocity loop, the
+target is sent to franky as an ExponentialImpedanceMotion: the robot is pulled to it by a
+virtual spring (impedance_stiffness) computed from joint torques. In contact the force is
+about stiffness x (target - position), bounded by keeping the target within
+impedance_max_offset of the robot; contact_force_limit, max_speed and max_accel are not used.
+
 Safety behaviour:
   - starts DISABLED: the robot moves only after `/franka/enable` receives true;
   - linear velocity only (orientation fixed), norm limited to max_speed;
@@ -60,7 +66,8 @@ from std_srvs.srv import Trigger
 from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
                                   apply_floor, limit_contact, limit_target_into_contact,
-                                  position_to_velocity, ramp_velocity, twist_to_velocity)
+                                  limit_offset, position_to_velocity, ramp_velocity,
+                                  twist_to_velocity)
 
 
 class FrankaTeleop(Node):
@@ -110,6 +117,13 @@ class FrankaTeleop(Node):
         # by dynamics_factor. Only /franka/target is accepted.
         self.declare_parameter('control_mode', 'velocity')
         self.declare_parameter('pose_resend_threshold', 0.0005)   # [m] position mode
+        # Impedance mode (control_mode: impedance): the robot is pulled to the target by a
+        # virtual spring; in contact the force is about stiffness x (target - position), and
+        # the target is kept within impedance_max_offset of the robot (force bound).
+        self.declare_parameter('impedance_stiffness', 300.0)        # [N/m]
+        self.declare_parameter('impedance_rot_stiffness', 30.0)     # [N m/rad]
+        self.declare_parameter('impedance_decay', 0.01)             # target filter per 1 ms
+        self.declare_parameter('impedance_max_offset', 0.03)        # [m]
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -295,8 +309,12 @@ class FrankaTeleop(Node):
         try:
             position, _ = self._arm.pose()
             half = [float(v) for v in self.get_parameter('workspace_half_size').value]
-            if str(self.get_parameter('control_mode').value) == 'position':
+            mode = str(self.get_parameter('control_mode').value)
+            if mode == 'position':
                 self._position_step(position, half, fresh_target)
+                return
+            if mode == 'impedance':
+                self._impedance_step(position, half, fresh_target)
                 return
             if fresh_target:
                 target = clip_to_box(self._target, self._centre, half)
@@ -371,6 +389,35 @@ class FrankaTeleop(Node):
         self._pose_sent = list(target)
         self._moving = True
 
+    def _send_impedance(self, target):
+        self._arm.send_impedance(
+            target, self._quat,
+            float(self.get_parameter('impedance_stiffness').value),
+            float(self.get_parameter('impedance_rot_stiffness').value),
+            float(self.get_parameter('impedance_decay').value))
+
+    def _impedance_step(self, position, half, fresh_target):
+        """Impedance mode: send the (limited) target as the spring anchor. The contact force
+        is bounded by stiffness x impedance_max_offset; contact_force_limit is not used."""
+        if not fresh_target:
+            if self._moving or self._pose_sent is None:   # hold where the robot is
+                self._send_impedance(position)
+                self._moving = False
+                self._pose_sent = list(position)
+            return
+        target = clip_to_box(self._target, self._centre, half)
+        min_z = float(self.get_parameter('min_height').value)
+        if min_z >= 0.0 and target[2] < min_z:
+            target[2] = min_z
+        target = limit_offset(target, position,
+                              float(self.get_parameter('impedance_max_offset').value))
+        thr = float(self.get_parameter('pose_resend_threshold').value)
+        if self._pose_sent is not None and math.dist(target, self._pose_sent) < thr:
+            return
+        self._send_impedance(target)
+        self._pose_sent = list(target)
+        self._moving = True
+
     # ------------------------------------------------------------------ helpers
     def _disable(self, reason):
         self._enabled = False
@@ -381,9 +428,11 @@ class FrankaTeleop(Node):
         self._last_target = None
         if not self._error:
             try:
-                if (str(self.get_parameter('control_mode').value) == 'position'
-                        and self._quat is not None):
+                mode = str(self.get_parameter('control_mode').value)
+                if mode == 'position' and self._quat is not None:
                     self._arm.send_pose(self._arm.pose()[0], self._quat)   # hold, same type
+                elif mode == 'impedance' and self._quat is not None:
+                    self._send_impedance(self._arm.pose()[0])             # hold, same type
                 else:
                     self._arm.stop()
             except Exception as exc:  # noqa: BLE001
