@@ -46,6 +46,7 @@ Topics and services:
   publishes   /franka/status                        std_msgs/String
   publishes   /franka/reference                     geometry_msgs/Point, commanded pose O_T_EE_c
                                                     (reference of the internal controller)
+  publishes   /franka/desired                       geometry_msgs/Point, desired pose O_T_EE_d
   publishes   /franka/workspace_centre              geometry_msgs/Point (box centre, when enabled)
   publishes   /franka/wrench_ext                    geometry_msgs/WrenchStamped, estimated external
                                                     wrench O_F_ext_hat_K (base frame), at wrench_rate
@@ -204,6 +205,7 @@ class FrankaTeleop(Node):
         self._pub_status = self.create_publisher(String, '/franka/status', 10)
         self._pub_centre = self.create_publisher(Point, '/franka/workspace_centre', 10)
         self._pub_ref = self.create_publisher(Point, '/franka/reference', 10)
+        self._pub_des = self.create_publisher(Point, '/franka/desired', 10)
         self._pub_wrench = self.create_publisher(WrenchStamped, '/franka/wrench_ext', 10)
         self._wrench_warned = False
         self.create_service(Trigger, '/franka/recover', self._on_recover)
@@ -488,6 +490,8 @@ class FrankaTeleop(Node):
         try:
             r = self._arm.commanded_position()
             self._pub_ref.publish(Point(x=r[0], y=r[1], z=r[2]))
+            d = self._arm.desired_position()
+            self._pub_des.publish(Point(x=d[0], y=d[1], z=d[2]))
         except Exception:            # noqa: BLE001 - not available (e.g. sim)
             pass
         state = 'ERROR: ' + self._error if self._error else (

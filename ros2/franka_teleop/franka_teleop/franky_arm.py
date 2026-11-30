@@ -115,6 +115,10 @@ class FrankyArm:
         reference the internal controller pulls the robot towards."""
         return [float(v) for v in self.robot.state.O_T_EE_c.translation]
 
+    def desired_position(self):
+        """Desired end-effector position used by the controller (O_T_EE_d) [m]."""
+        return [float(v) for v in self.robot.state.O_T_EE_d.translation]
+
     def external_wrench(self):
         """Estimated external wrench on the end effector, O_F_ext_hat_K: [Fx, Fy, Fz] in N
         and [Mx, My, Mz] in N m, base frame (libfranka convention)."""
