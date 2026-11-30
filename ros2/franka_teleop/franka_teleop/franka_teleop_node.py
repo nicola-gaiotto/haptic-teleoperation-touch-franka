@@ -20,6 +20,13 @@ virtual spring (impedance_stiffness) computed from joint torques. In contact the
 about stiffness x (target - position), bounded by keeping the target within
 impedance_max_offset of the robot; contact_force_limit, max_speed and max_accel are not used.
 
+Admittance (admittance_damping > 0, velocity mode, 2026-11-30): the robot also moves along
+the measured environment force, v += (|f| - admittance_deadband) / admittance_damping, with
+f low-pass filtered (admittance_filter_tau). In steady contact the force is about
+admittance_damping x position_gain x (target - position), and the target is kept within
+impedance_max_offset of the robot, so the force is bounded. With the robot enabled and the
+stylus still, a hand push moves the robot, which springs back when released.
+
 Safety behaviour:
   - starts DISABLED: the robot moves only after `/franka/enable` receives true;
   - linear velocity only (orientation fixed), norm limited to max_speed;
@@ -70,6 +77,7 @@ from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
                                   apply_floor, limit_contact, limit_target_into_contact,
                                   limit_offset, position_to_velocity, ramp_velocity,
+                                  admittance_velocity,
                                   twist_to_velocity)
 
 
@@ -131,6 +139,12 @@ class FrankaTeleop(Node):
         # [Kx, Ky, Kz N/m, Krx, Kry, Krz N m/rad], e.g. [300, 300, 300, 30, 30, 30]. Used with
         # control_mode velocity or position: smooth motion generator, compliant robot.
         self.declare_parameter('cartesian_impedance', [0.0])
+        # Admittance in velocity mode [N s/m] (0 = off): see the module docstring. Virtual
+        # stiffness = admittance_damping x position_gain; force bound = that x
+        # impedance_max_offset (+ deadband).
+        self.declare_parameter('admittance_damping', 0.0)
+        self.declare_parameter('admittance_deadband', 2.0)      # [N]
+        self.declare_parameter('admittance_filter_tau', 0.03)   # [s] force low-pass
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -192,6 +206,7 @@ class FrankaTeleop(Node):
         self._moving = False         # True while velocity motions are being sent
         self._wrench_bias = None     # O_F_ext_hat_K force at enable time
         self._contact_latched = False
+        self._f_filt = None
         self._vel_sent = [0.0, 0.0, 0.0]   # last velocity sent (for max_accel)
         self._quat = None
         self._pose_sent = None
@@ -238,6 +253,20 @@ class FrankaTeleop(Node):
         self._target = [msg.x, msg.y, msg.z]
         self._last_target = time.monotonic()
 
+    def _filtered_env_force(self):
+        """Environment force on the end effector [N], -(O_F_ext_hat_K - bias), first-order
+        low-pass with time constant admittance_filter_tau at the loop rate."""
+        w = self._arm.external_wrench()[:3]
+        f = [-(a - b) for a, b in zip(w, self._wrench_bias)]
+        tau = float(self.get_parameter('admittance_filter_tau').value)
+        dt = 1.0 / float(self.get_parameter('rate').value)
+        if self._f_filt is None or tau <= 0.0:
+            self._f_filt = f
+        else:
+            a = dt / (tau + dt)
+            self._f_filt = [p + a * (c - p) for p, c in zip(self._f_filt, f)]
+        return self._f_filt
+
     def _on_enable(self, msg):
         if msg.data and not self._enabled:
             if self._error:
@@ -248,6 +277,7 @@ class FrankaTeleop(Node):
             self._pose_sent = None
             self._wrench_bias = None
             self._contact_latched = False
+            self._f_filt = None
             try:
                 self._wrench_bias = self._arm.external_wrench()[:3]
             except Exception as exc:  # noqa: BLE001 - contact limit off without the wrench
@@ -341,9 +371,17 @@ class FrankaTeleop(Node):
                     target = limit_offset(
                         target, position, float(self.get_parameter('impedance_max_offset').value))
                     ref = self._arm.commanded_position()
+                damping = float(self.get_parameter('admittance_damping').value)
+                if damping > 0.0:
+                    target = limit_offset(
+                        target, position, float(self.get_parameter('impedance_max_offset').value))
                 vel = position_to_velocity(
                     target, ref, float(self.get_parameter('position_gain').value),
                     float(self.get_parameter('position_deadband').value))
+                if damping > 0.0 and self._wrench_bias is not None:
+                    vel = [v + a for v, a in zip(vel, admittance_velocity(
+                        self._filtered_env_force(), damping,
+                        float(self.get_parameter('admittance_deadband').value)))]
             else:
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
             vel = clamp_speed(vel, float(self.get_parameter('max_speed').value))

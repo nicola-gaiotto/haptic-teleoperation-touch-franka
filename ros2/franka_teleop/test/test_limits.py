@@ -120,3 +120,15 @@ def test_limit_offset_bounds_distance_to_robot():
     out = limit_offset([0.0, 0.0, -0.10], [0.0, 0.0, 0.0], 0.03)
     assert abs(out[2] + 0.03) < 1e-12 and out[0] == 0.0
     assert limit_offset([1.0, 1.0, 1.0], [0.0, 0.0, 0.0], 0.0) == [1.0, 1.0, 1.0]
+
+
+def test_admittance_velocity():
+    from franka_teleop.limits import admittance_velocity
+    assert admittance_velocity([0.0, 0.0, 1.5], 100.0, 2.0) == [0.0, 0.0, 0.0]
+    assert admittance_velocity([0.0, 0.0, 10.0], 0.0, 2.0) == [0.0, 0.0, 0.0]
+    v = admittance_velocity([0.0, 0.0, 10.0], 100.0, 2.0)
+    assert _close(v, [0.0, 0.0, 0.08])
+    # steady contact: gain * offset balances the admittance -> force = damping * gain * offset
+    gain, damping, offset = 8.0, 100.0, 0.01
+    f = damping * gain * offset + 2.0
+    assert _close(admittance_velocity([0.0, 0.0, f], damping, 2.0), [0.0, 0.0, gain * offset])

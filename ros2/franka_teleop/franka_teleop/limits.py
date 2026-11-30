@@ -152,3 +152,18 @@ def limit_offset(target, position, max_offset):
         return list(target)
     k = max_offset / n
     return [p + k * v for p, v in zip(position, d)]
+
+
+def admittance_velocity(f_env, damping, deadband=0.0):
+    """Admittance: velocity [m/s] the robot yields to the environment force f_env [N] (base
+    frame), v = (|f| - deadband) / damping along f (zero below deadband or if damping <= 0).
+    Added to the position loop v = gain * (target - position), the robot in steady contact
+    pushes with |f| = damping * gain * |target - position|: a virtual spring of stiffness
+    damping x gain [N/m], made with the proven velocity mode (lab 2026-11-30, imp6a: the
+    libfranka internal Cartesian impedance left the robot rigid, about 12000 N/m with K=200).
+    The deadband hides the bias of the force estimate in free motion (about 1-4 N)."""
+    n = math.sqrt(sum(f * f for f in f_env))
+    if damping <= 0.0 or n <= max(deadband, 0.0):
+        return [0.0, 0.0, 0.0]
+    k = (n - max(deadband, 0.0)) / (n * damping)
+    return [k * f for f in f_env]

@@ -43,3 +43,6 @@ franka_teleop:
     gripper_force: 20.0             # [N] grasp force
     gripper_epsilon_outer: 0.1      # [m] grasp tolerance: any object narrower than the opening
     cartesian_impedance: [0.0]      # [Kx,Ky,Kz N/m, Krx,Kry,Krz Nm/rad]: libfranka internal Cartesian impedance (e.g. [300,300,300,30,30,30]); [0.0] = default
+    admittance_damping: 0.0        # [N s/m] velocity-mode admittance (0 = off); stiffness = damping x position_gain
+    admittance_deadband: 2.0       # [N] force estimate bias ignored by the admittance
+    admittance_filter_tau: 0.03    # [s] low-pass of the force used by the admittance

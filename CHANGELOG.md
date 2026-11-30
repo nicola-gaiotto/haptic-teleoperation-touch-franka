@@ -5,6 +5,11 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- Admittance in velocity mode (2026-11-30, `admittance_damping` > 0, untested): the robot
+  yields along the measured contact force; virtual stiffness = damping x position_gain, force
+  bounded via `impedance_max_offset`. Reason: lab 2026-11-30 (imp6a) the libfranka internal
+  Cartesian impedance left the robot rigid (about 12000 N/m measured with K = 200);
+  `/franka/desired` (O_T_EE_d) published for that diagnosis.
 - Stylus buttons (2026-11-30): found in the USB report with `tools/usb/button_sniffer.py`
   (bit 0 of bytes 23 and 25); `touch_raw_driver` publishes `/touch/buttons` (sensor_msgs/Joy).
   `touch_to_franka` (`buttons_enabled`): hold button 1 = clutch, press button 2 = toggle the
