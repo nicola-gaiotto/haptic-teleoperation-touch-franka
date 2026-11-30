@@ -124,6 +124,10 @@ class FrankaTeleop(Node):
         self.declare_parameter('impedance_rot_stiffness', 30.0)     # [N m/rad]
         self.declare_parameter('impedance_decay', 0.01)             # target filter per 1 ms
         self.declare_parameter('impedance_max_offset', 0.03)        # [m]
+        # libfranka internal Cartesian impedance (empty = default joint impedance controller):
+        # [Kx, Ky, Kz N/m, Krx, Kry, Krz N m/rad], e.g. [300, 300, 300, 30, 30, 30]. Used with
+        # control_mode velocity or position: smooth motion generator, compliant robot.
+        self.declare_parameter('cartesian_impedance', [0.0])
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -155,7 +159,8 @@ class FrankaTeleop(Node):
             dynamics_factor=float(self.get_parameter('dynamics_factor').value),
             torque_thresholds=[float(v) for v in self.get_parameter('torque_thresholds').value],
             force_thresholds=[float(v) for v in self.get_parameter('force_thresholds').value],
-            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value))
+            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value),
+            cartesian_impedance=self._cartesian_impedance())
 
         if bool(self.get_parameter('go_home').value):
             home = [float(v) for v in self.get_parameter('home_joints').value]
@@ -388,6 +393,14 @@ class FrankaTeleop(Node):
         self._arm.send_pose(target, self._quat)
         self._pose_sent = list(target)
         self._moving = True
+
+    def _cartesian_impedance(self):
+        k = [float(v) for v in self.get_parameter('cartesian_impedance').value]
+        if len(k) != 6 or min(k) <= 0.0:
+            return None
+        self.get_logger().warn('Internal Cartesian impedance controller, stiffness '
+                               + str(k))
+        return k
 
     def _send_impedance(self, target):
         self._arm.send_impedance(

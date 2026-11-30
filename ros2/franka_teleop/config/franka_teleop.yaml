@@ -42,3 +42,4 @@ franka_teleop:
     gripper_speed: 0.05             # [m/s] finger speed
     gripper_force: 20.0             # [N] grasp force
     gripper_epsilon_outer: 0.1      # [m] grasp tolerance: any object narrower than the opening
+    cartesian_impedance: [0.0]      # [Kx,Ky,Kz N/m, Krx,Kry,Krz Nm/rad]: libfranka internal Cartesian impedance (e.g. [300,300,300,30,30,30]); [0.0] = default

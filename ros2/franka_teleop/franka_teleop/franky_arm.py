@@ -20,7 +20,8 @@ import franky
 class FrankyArm:
 
     def __init__(self, robot_ip, simulate=False, visualize=True, dynamics_factor=0.05,
-                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150):
+                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150,
+                 cartesian_impedance=None):
         self._stack = contextlib.ExitStack()
         self._duration = franky.Duration(int(motion_duration_ms))
         if simulate:
@@ -35,8 +36,17 @@ class FrankyArm:
                                       realtime_config=franky.RealtimeConfig.Ignore)
         else:
             # RealtimeConfig.Enforce (default): fails if the PC has no real-time kernel.
-            self.robot = franky.Robot(robot_ip)
+            if cartesian_impedance:
+                # libfranka's internal controller in Cartesian impedance mode, with the given
+                # stiffness [N/m x3, N m/rad x3]: pose/velocity motions stay smooth (motion
+                # generator), but the robot complies when blocked.
+                self.robot = franky.Robot(robot_ip,
+                                          controller_mode=franky.ControllerMode.CartesianImpedance)
+            else:
+                self.robot = franky.Robot(robot_ip)
         self.robot.relative_dynamics_factor = float(dynamics_factor)
+        if cartesian_impedance and not simulate:
+            self.robot.set_cartesian_impedance([float(v) for v in cartesian_impedance])
         if torque_thresholds is not None and force_thresholds is not None:
             self.robot.set_collision_behavior(list(torque_thresholds), list(force_thresholds))
 
