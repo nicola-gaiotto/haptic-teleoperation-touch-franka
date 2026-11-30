@@ -44,6 +44,8 @@ Topics and services:
   subscribes  /franka/enable                        std_msgs/Bool
   publishes   /franka/pose                          geometry_msgs/PoseStamped (frame base_frame)
   publishes   /franka/status                        std_msgs/String
+  publishes   /franka/reference                     geometry_msgs/Point, commanded pose O_T_EE_c
+                                                    (reference of the internal controller)
   publishes   /franka/workspace_centre              geometry_msgs/Point (box centre, when enabled)
   publishes   /franka/wrench_ext                    geometry_msgs/WrenchStamped, estimated external
                                                     wrench O_F_ext_hat_K (base frame), at wrench_rate
@@ -201,6 +203,7 @@ class FrankaTeleop(Node):
         self._pub_pose = self.create_publisher(PoseStamped, '/franka/pose', 10)
         self._pub_status = self.create_publisher(String, '/franka/status', 10)
         self._pub_centre = self.create_publisher(Point, '/franka/workspace_centre', 10)
+        self._pub_ref = self.create_publisher(Point, '/franka/reference', 10)
         self._pub_wrench = self.create_publisher(WrenchStamped, '/franka/wrench_ext', 10)
         self._wrench_warned = False
         self.create_service(Trigger, '/franka/recover', self._on_recover)
@@ -482,6 +485,11 @@ class FrankaTeleop(Node):
         (msg.pose.orientation.x, msg.pose.orientation.y,
          msg.pose.orientation.z, msg.pose.orientation.w) = q
         self._pub_pose.publish(msg)
+        try:
+            r = self._arm.commanded_position()
+            self._pub_ref.publish(Point(x=r[0], y=r[1], z=r[2]))
+        except Exception:            # noqa: BLE001 - not available (e.g. sim)
+            pass
         state = 'ERROR: ' + self._error if self._error else (
             'enabled' if self._enabled else 'disabled')
         self._pub_status.publish(String(data=state))
