@@ -26,6 +26,12 @@ f low-pass filtered (admittance_filter_tau). In steady contact the force is abou
 admittance_damping x position_gain x (target - position), and the target is kept within
 impedance_max_offset of the robot, so the force is bounded. With the robot enabled and the
 stylus still, a hand push moves the robot, which springs back when released.
+With admittance_mass > 0 the admittance is second order instead (limits.Admittance, as in
+Pagliara et al. 2024): M a + D v + K (x_r - target) = f_env for a reference x_r, with
+M = admittance_mass, D = admittance_damping, K = admittance_stiffness, acceleration and jerk
+limited (max_accel, admittance_max_jerk); the robot is sent v_r + admittance_tracking_gain *
+(x_r - position). Steady contact force = K x (target - x_r), bounded by K x
+impedance_max_offset + deadband.
 
 Safety behaviour:
   - starts DISABLED: the robot moves only after `/franka/enable` receives true;
@@ -77,7 +83,7 @@ from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
                                   apply_floor, limit_contact, limit_target_into_contact,
                                   limit_offset, position_to_velocity, ramp_velocity,
-                                  admittance_velocity,
+                                  admittance_velocity, Admittance, deadband_force,
                                   twist_to_velocity)
 
 
@@ -145,6 +151,17 @@ class FrankaTeleop(Node):
         self.declare_parameter('admittance_damping', 0.0)
         self.declare_parameter('admittance_deadband', 2.0)      # [N]
         self.declare_parameter('admittance_filter_tau', 0.03)   # [s] force low-pass
+        # Second-order admittance (2026-12-01): mass > 0 turns it on (see module docstring).
+        self.declare_parameter('admittance_mass', 0.0)          # [kg] (0 = first order)
+        self.declare_parameter('admittance_stiffness', 400.0)   # [N/m]
+        self.declare_parameter('admittance_max_jerk', 100.0)    # [m/s^3]
+        self.declare_parameter('admittance_tracking_gain', 2.0) # [1/s] robot -> x_r
+        # Variable damping: D rises from admittance_damping (free motion, fast) to
+        # admittance_contact_damping (0 = same) as the force beyond the dead band grows to
+        # admittance_contact_force [N]. High damping in contact, as Pagliara et al. 2025 on the
+        # contact normal; a constant high D would cap the free speed at K x max_offset / D.
+        self.declare_parameter('admittance_contact_damping', 0.0)   # [N s/m]
+        self.declare_parameter('admittance_contact_force', 2.0)     # [N]
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -207,6 +224,7 @@ class FrankaTeleop(Node):
         self._wrench_bias = None     # O_F_ext_hat_K force at enable time
         self._contact_latched = False
         self._f_filt = None
+        self._adm = Admittance()
         self._vel_sent = [0.0, 0.0, 0.0]   # last velocity sent (for max_accel)
         self._quat = None
         self._pose_sent = None
@@ -253,6 +271,29 @@ class FrankaTeleop(Node):
         self._target = [msg.x, msg.y, msg.z]
         self._last_target = time.monotonic()
 
+    def _admittance2_step(self, target, position, mass, damping):
+        """Second-order admittance (limits.Admittance) -> velocity command [m/s]."""
+        if self._adm.x is None:
+            self._adm.reset(position)
+            self._f_filt = None
+        target = limit_offset(
+            target, self._adm.x, float(self.get_parameter('impedance_max_offset').value))
+        f = deadband_force(self._filtered_env_force(),
+                           float(self.get_parameter('admittance_deadband').value))
+        d_contact = float(self.get_parameter('admittance_contact_damping').value)
+        if d_contact > 0.0:
+            n = math.sqrt(sum(v * v for v in f))
+            f_ramp = max(float(self.get_parameter('admittance_contact_force').value), 1e-6)
+            damping = damping + (d_contact - damping) * min(1.0, n / f_ramp)
+        x_r, v_r = self._adm.step(
+            target, f, mass, damping, float(self.get_parameter('admittance_stiffness').value),
+            1.0 / float(self.get_parameter('rate').value),
+            float(self.get_parameter('max_speed').value),
+            float(self.get_parameter('max_accel').value),
+            float(self.get_parameter('admittance_max_jerk').value))
+        kc = float(self.get_parameter('admittance_tracking_gain').value)
+        return [v + kc * (x - p) for v, x, p in zip(v_r, x_r, position)]
+
     def _filtered_env_force(self):
         """Environment force on the end effector [N], -(O_F_ext_hat_K - bias), first-order
         low-pass with time constant admittance_filter_tau at the loop rate."""
@@ -278,6 +319,7 @@ class FrankaTeleop(Node):
             self._wrench_bias = None
             self._contact_latched = False
             self._f_filt = None
+            self._adm.x = None
             try:
                 self._wrench_bias = self._arm.external_wrench()[:3]
             except Exception as exc:  # noqa: BLE001 - contact limit off without the wrench
@@ -372,17 +414,23 @@ class FrankaTeleop(Node):
                         target, position, float(self.get_parameter('impedance_max_offset').value))
                     ref = self._arm.commanded_position()
                 damping = float(self.get_parameter('admittance_damping').value)
-                if damping > 0.0:
-                    target = limit_offset(
-                        target, position, float(self.get_parameter('impedance_max_offset').value))
-                vel = position_to_velocity(
-                    target, ref, float(self.get_parameter('position_gain').value),
-                    float(self.get_parameter('position_deadband').value))
-                if damping > 0.0 and self._wrench_bias is not None:
-                    vel = [v + a for v, a in zip(vel, admittance_velocity(
-                        self._filtered_env_force(), damping,
-                        float(self.get_parameter('admittance_deadband').value)))]
+                mass = float(self.get_parameter('admittance_mass').value)
+                if mass > 0.0 and self._wrench_bias is not None:
+                    vel = self._admittance2_step(target, position, mass, damping)
+                else:
+                    if damping > 0.0:
+                        target = limit_offset(
+                            target, position,
+                            float(self.get_parameter('impedance_max_offset').value))
+                    vel = position_to_velocity(
+                        target, ref, float(self.get_parameter('position_gain').value),
+                        float(self.get_parameter('position_deadband').value))
+                    if damping > 0.0 and self._wrench_bias is not None:
+                        vel = [v + a for v, a in zip(vel, admittance_velocity(
+                            self._filtered_env_force(), damping,
+                            float(self.get_parameter('admittance_deadband').value)))]
             else:
+                self._adm.x = None   # clutch released: restart x_r from the robot next time
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
             vel = clamp_speed(vel, float(self.get_parameter('max_speed').value))
             vel = apply_workspace(vel, position, self._centre, half)

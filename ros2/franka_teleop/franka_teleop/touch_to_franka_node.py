@@ -86,6 +86,10 @@ class TouchToFranka(Node):
         self.declare_parameter('pp_stiffness', 50.0)          # [N/m] at the stylus
         self.declare_parameter('pp_deadband', 0.005)          # [m] tracking error, robot side
         self.declare_parameter('pp_timeout', 0.05)            # [s] max age of /franka/pose
+        # Damping on the tracking-error rate [N s/m at the stylus] (0 = off), 2026-12-01:
+        # F = pp_stiffness * e + pp_damping * de/dt (Pagliara et al. 2024/2025).
+        self.declare_parameter('pp_damping', 0.0)
+        self.declare_parameter('pp_rate_filter_tau', 0.05)    # [s] low-pass of de/dt
         # Stylus buttons (/touch/buttons from touch_raw_driver): hold one as clutch, press the
         # other to toggle the gripper (published on gripper_topic for franka_teleop).
         self.declare_parameter('buttons_enabled', False)
@@ -107,6 +111,8 @@ class TouchToFranka(Node):
             float(self.get_parameter('max_force').value),
             self._map.yaw_deg)
         self._ff_force = [0.0, 0.0, 0.0]
+        self._err_prev = None
+        self._err_rate = [0.0, 0.0, 0.0]
 
         self.create_subscription(PoseStamped, '/touch/pose', self._on_touch, 10)
         self.create_subscription(PoseStamped, '/franka/pose', self._on_franka, 10)
@@ -159,6 +165,22 @@ class TouchToFranka(Node):
         self._ff.max_force = float(self.get_parameter('max_force').value)
         if self._map.engaged:
             self._ff_force = self._ff.update(self._wrench[0])
+
+    def _error_rate(self, target, robot):
+        """Low-pass filtered d(robot - target)/dt [m/s] for the pp damping term."""
+        now = time.monotonic()
+        e = [r - t for r, t in zip(robot, target)]
+        prev = self._err_prev
+        self._err_prev = (e, now)
+        if prev is None or now - prev[1] <= 0.0 or now - prev[1] > 0.2:
+            self._err_rate = [0.0, 0.0, 0.0]
+            return self._err_rate
+        dt = now - prev[1]
+        raw = [(a - b) / dt for a, b in zip(e, prev[0])]
+        tau = float(self.get_parameter('pp_rate_filter_tau').value)
+        k = dt / (tau + dt) if tau > 0.0 else 1.0
+        self._err_rate = [p + k * (r - p) for p, r in zip(self._err_rate, raw)]
+        return self._err_rate
 
     def _franka_sample(self):
         if bool(self.get_parameter('fake_franka').value):
@@ -249,7 +271,9 @@ class TouchToFranka(Node):
                                     float(self.get_parameter('pp_stiffness').value),
                                     float(self.get_parameter('pp_deadband').value),
                                     self._map.scale, self._map.yaw_deg,
-                                    float(self.get_parameter('max_force').value))
+                                    float(self.get_parameter('max_force').value),
+                                    self._error_rate([x, y, z], franka[0]),
+                                    float(self.get_parameter('pp_damping').value))
                 f = [a + b for a, b in zip(f, fc)]
             else:
                 self.get_logger().warn('Position coupling: /franka/pose too old (set franka_teleop '
