@@ -4,6 +4,10 @@ All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
+
+- franka_teleop: on clutch release the second-order admittance stops without its spring
+  (stiffness 0), so the robot glides to rest instead of overshooting the release point and
+  coming back (lab 2026-12-01, adm7_1607: 3-6 mm bounce on releases above 0.08 m/s).
 ### Added
 - Second-order admittance and pp damping (2026-12-01, untested on the robot), after the
   literature check (Omarali et al. TAROS 2019, Touch -> Panda velocity interface with a

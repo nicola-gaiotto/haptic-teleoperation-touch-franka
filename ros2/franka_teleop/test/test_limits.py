@@ -159,3 +159,17 @@ def test_admittance_jerk_limit_smooths_force_spike():
     x, v = adm.step([0.0, 0.0, 0.0], [10.0, 0.0, 0.0], 3.0, 70.0, 400.0, 0.02, 0.2, 2.0, 20.0)
     assert abs(adm.a[0] - 0.4) < 1e-9          # jerk 20 m/s^3 x 0.02 s, not 10/3 m/s^2
     assert abs(v[0] - 0.008) < 1e-9
+
+
+def test_admittance_without_spring_stops_without_coming_back():
+    from franka_teleop.limits import Admittance
+    # Soft stop on clutch release (stiffness 0): x_r glides to rest, never reverses.
+    adm = Admittance()
+    adm.reset([0.0, 0.0, 0.0])
+    adm.v = [0.12, 0.0, 0.0]
+    xs = []
+    for _ in range(100):
+        adm.step(list(adm.x), [0.0, 0.0, 0.0], 3.0, 50.0, 0.0, 0.02, 0.15, 2.0, 100.0)
+        xs.append(adm.x[0])
+    assert all(b >= a - 1e-12 for a, b in zip(xs, xs[1:]))
+    assert abs(adm.v[0]) < 1e-3

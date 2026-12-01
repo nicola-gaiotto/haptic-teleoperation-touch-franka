@@ -298,8 +298,9 @@ class FrankaTeleop(Node):
         moving = math.sqrt(sum(v * v for v in self._adm.v)) > 0.002
         return moving and now - self._adm_hold_t < 10.0
 
-    def _admittance2_step(self, target, position, mass, damping):
-        """Second-order admittance (limits.Admittance) -> velocity command [m/s]."""
+    def _admittance2_step(self, target, position, mass, damping, stiffness=None):
+        """Second-order admittance (limits.Admittance) -> velocity command [m/s].
+        stiffness None: admittance_stiffness."""
         if self._adm.x is None:
             self._adm.reset(position)
             self._f_filt = None
@@ -312,8 +313,10 @@ class FrankaTeleop(Node):
             n = math.sqrt(sum(v * v for v in f))
             f_ramp = max(float(self.get_parameter('admittance_contact_force').value), 1e-6)
             damping = damping + (d_contact - damping) * min(1.0, n / f_ramp)
+        if stiffness is None:
+            stiffness = float(self.get_parameter('admittance_stiffness').value)
         x_r, v_r = self._adm.step(
-            target, f, mass, damping, float(self.get_parameter('admittance_stiffness').value),
+            target, f, mass, damping, stiffness,
             1.0 / float(self.get_parameter('rate').value),
             float(self.get_parameter('max_speed').value),
             float(self.get_parameter('max_accel').value),
@@ -467,13 +470,15 @@ class FrankaTeleop(Node):
                             float(self.get_parameter('admittance_deadband').value)))]
             elif self._adm_soft_stop(position, fresh_vel):
                 # Clutch released while x_r was moving: let the admittance bring it to rest
-                # at the release point (damped, acceleration and jerk limited) instead of a
-                # velocity step to zero. Lab 2026-12-01 (adm5_1551): releasing the clutch at
-                # 0.04 m/s gave 'joint_velocity_discontinuity' (velocity to ~0 in 0.04 s).
+                # (damped, acceleration and jerk limited) instead of a velocity step to zero.
+                # Lab 2026-12-01 (adm5_1551): releasing the clutch at 0.04 m/s gave
+                # 'joint_velocity_discontinuity' (velocity to ~0 in 0.04 s). No spring
+                # (stiffness 0): with the spring to the release point x_r overshot it and
+                # came back, a 3-6 mm bounce above 0.08 m/s (adm7_1607).
                 vel = self._admittance2_step(
                     self._adm_hold, position,
                     float(self.get_parameter('admittance_mass').value),
-                    float(self.get_parameter('admittance_damping').value))
+                    float(self.get_parameter('admittance_damping').value), stiffness=0.0)
             else:
                 self._adm.x = None   # clutch released: restart x_r from the robot next time
                 self._adm_hold = None
