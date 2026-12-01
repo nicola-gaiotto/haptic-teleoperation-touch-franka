@@ -1,0 +1,129 @@
+\chapter{Force feedback}\label{ch:ff}
+
+Three sources of force on the Touch were implemented in \code{touch\_to\_franka}; their sum is
+limited to \code{max\_force} and sent to the driver in \code{force} mode.
+
+\section{Virtual walls}
+If the target leaves the workspace box, the Touch pushes back with
+$F = -k_w\,\mathrm{excess}$ per axis, limited to $F_{w,\max}$. With the Touch alone, walls of
+\SI{100}{\newton\per\metre} and \SI{1}{\newton} (nominal, uncalibrated gain) were felt only
+left/right, while \SI{300}{\newton\per\metre} and \SI{1.5}{\newton} were felt in all directions.
+With the robot and a $\pm\SI{5}{\centi\metre}$ box the FR3 stopped at the wall exactly when the Touch
+pushed back (\cref{fig:walls}). With the calibrated gain (2026-11-20, \SI{100}{\newton\per\metre},
+\SI{0.5}{\newton} real), the walls were reached in all six directions.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{force_feedback_walls.png}
+  \caption{Virtual walls with the robot (2026-11-17, bag \code{walls\_1619}): the FR3 stops at the
+    $\pm\SI{5}{\centi\metre}$ box while the Touch pushes back.}
+  \label{fig:walls}
+\end{figure}
+
+\section{Direct force reflection from the robot's estimate}
+\code{franka\_teleop} publishes \code{O\_F\_ext\_hat\_K}, the external wrench estimated by
+\code{libfranka} from the joint torque sensors, at \SI{100}{\hertz}. Pushing the idle end effector
+down by hand increased $F_z$ (from about $+0.6$ to $+\SI{9}{\newton}$), so the estimate is the force
+the robot applies to the environment; the force of the environment on the robot is its opposite.
+At rest the offset was about $(-0.9, 0.6, 0.6)$\,N with $\pm\SI{0.1}{\newton}$ of noise. The Touch
+force is
+\begin{equation}
+  F_{\mathrm{touch}} = k_{ff}\;\mathrm{deadzone}\!\left(\mathrm{LPF}\!\left(-(\Fext - F_{\mathrm{ext},0})\right),\,d\right),
+\end{equation}
+where $F_{\mathrm{ext},0}$ is stored when the clutch is engaged.
+
+\paragraph{Results (2026-11-17/19).}
+Pushing the robot by hand gave Touch forces in the correct direction
+(e.g.\ $F_y = \SI{-22}{\newton}$ on the robot gave $+\SI{1.5}{\newton}$ nominal on the Touch).
+Without contact, however, the estimate changed with the pose by about 3--\SI{4}{\newton},
+and with $k_{ff} = 0.1$, a \SI{0.5}{\newton} dead zone and no damping the stylus oscillated at
+about \SI{1}{\hertz} with the Touch force saturated (\cref{fig:ff-osc}).
+\hypothesis{closed loop force $\rightarrow$ stylus $\rightarrow$ robot with \SI{0.33}{\second} lag,
+plus errors of the estimate during motion.}
+With a \SI{2}{\newton} dead zone and a Touch damping of \SI{3}{\newton\second\per\metre} the free
+motion was quiet (Touch force above \SI{0.5}{\newton} only \SI{3}{\percent} of the time) and a
+contact with a rigid cube ($F_z = \SI{-6.3}{\newton}$) was felt on the stylus without sustained
+oscillation (\cref{fig:ff-contact}). These forces used the uncalibrated gain and were about
+$0.3\times$ the nominal values.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{force_feedback_oscillation.png}
+  \caption{Oscillation with direct force reflection, small dead zone and no damping
+    (2026-11-17, bag \code{ff\_1626}).}
+  \label{fig:ff-osc}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{force_feedback_contact.png}
+  \caption{Free motion and contact with a rigid cube with a \SI{2}{\newton} dead zone and Touch
+    damping (2026-11-19, bag \code{contact\_1737}).}
+  \label{fig:ff-contact}
+\end{figure}
+
+\section{Rigid contact and the contact force limit}\label{sec:contact-limit}
+With the calibrated gain the Touch can push with at most about \SI{0.7}{\newton}, which cannot stop
+the operator's hand. In a rigid contact at \SI{5}{\centi\metre\per\second} the force rose from 1 to
+\SI{30}{\newton} in \SI{0.5}{\second} while the robot moved \SI{2}{\milli\metre} (contact stiffness
+about \SI{13}{\kilo\newton\per\metre}) and the FR3 collision reflex stopped the robot
+(\cref{fig:ff-calibrated}). A contact force limit was therefore added on the robot side: above
+\SI{10}{\newton} the velocity component into the contact is removed. Holding the stylus
+2--\SI{3}{\centi\metre} below the contact showed how the limit behaves (\cref{tab:contact-limit}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{force_feedback_calibrated.png}
+  \caption{Calibrated gain (2026-11-20): walls, free motion, pushing by hand and a rigid contact
+    that reaches the \SI{30}{\newton} collision reflex.}
+  \label{fig:ff-calibrated}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Contact force limit (\SI{10}{\newton}) with the stylus held below the contact (2026-11-20).}
+  \label{tab:contact-limit}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    Bag & Variant & Contact force \\
+    \midrule
+    contact5 & limit only & 11--\SI{13}{\newton}, slowly rising to \SI{14.7}{\newton} \\
+    contact6 & + back-off \SI{1}{\milli\metre\per\second} per N & \SI{1}{\hertz} stop/go, peaks 15--\SI{16}{\newton} \\
+    contact7 & back-off \SI{0.5}{\milli\metre\per\second} per N + \SI{3}{\newton} hysteresis & 9--\SI{10.6}{\newton} steady, max \SI{12.1}{\newton} at impact \\
+    contact8 & as contact7, on a bin & 9.5--\SI{11.7}{\newton} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}{\linewidth}\centering
+    \includegraphics[width=0.85\linewidth]{force_feedback_contact_limit_backoff.png}
+    \caption{Back-off without hysteresis (\code{contact6}): stop/go cycle.}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}{\linewidth}\centering
+    \includegraphics[width=0.85\linewidth]{force_feedback_contact_limit_hysteresis.png}
+    \caption{Back-off with \SI{3}{\newton} hysteresis (\code{contact7}): steady force.}
+  \end{subfigure}
+  \caption{Contact force limit with the stylus held below the contact (2026-11-20).}
+  \label{fig:contact-limit}
+\end{figure}
+
+\section{The force estimate at speed}\label{sec:fext-speed}
+After the lag was reduced (\cref{ch:latency}), the estimate reached 11--\SI{25}{\newton} in fast
+free motion without any contact (\code{lag5}): the direct force reflection pushed the released
+stylus and the loop oscillated, and the \SI{10}{\newton} contact limit fired without contact.
+Direct force reflection from \code{O\_F\_ext\_hat\_K} is therefore not usable at these speeds.
+
+\section{Position--position coupling}
+The Touch force can instead be computed from the tracking error, which does not use the estimate:
+\begin{equation}
+  F_{\mathrm{touch}} = K_h\,\mathrm{deadzone}(p_f - p^\ast,\, d_h) + D_h\,\frac{\mathrm{d}}{\mathrm{d}t}(p_f - p^\ast),
+\end{equation}
+with the derivative low-pass filtered (\SI{0.05}{\second}); the damping term $D_h$ was added on
+2026-12-01 following \citet{pagliara2025}. In free motion with $K_h = \SI{30}{\newton\per\metre}$ and
+a \SI{1}{\centi\metre} dead zone the force was \SI{0.02}{\newton} on average (\code{lag7}); with
+\SI{80}{\newton\per\metre} and \SI{3}{\milli\metre} it stayed below \SI{0.17}{\newton}
+(\code{lag9}). In contact, the coupling transmits the force only if the robot falls behind the
+target, which depends on how the robot handles the contact: this is the subject of
+\cref{ch:contact}.

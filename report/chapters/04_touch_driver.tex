@@ -1,0 +1,119 @@
+\chapter{A ROS 2 driver for the Touch}\label{ch:touch-driver}
+
+\section{Reading the pose with a third-party driver}
+The first deliverable used the third-party ROS~2 driver \code{Geomagic\_Touch\_ROS2}
+\citep{geomagicros2}, which reads the device through the vendor library OpenHaptics. Its
+publishing timer was created with \code{std::chrono::seconds(1 / publish\_rate)}: an integer
+division equal to zero, so the node published as fast as possible (about \SI{18000}{\hertz}
+measured). With \code{std::chrono::microseconds(1000000 / publish\_rate)} the rate became the
+intended \SI{1000}{\hertz}. The fix is kept as a patch in the repository (\code{third\_party/}).
+
+\Cref{tab:d1} lists what was verified. Reading the driver's code also showed limitations: the
+published orientation is not consistent with the axis change applied to the position, the
+\code{frame\_id} has a leading slash that \code{tf2} rejects, and the node keeps republishing the
+last value if the haptic loop stops.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Properties of \topic{/phantom/pose} verified experimentally.}
+  \label{tab:d1}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Property & Result \\
+    \midrule
+    Units & metres \\
+    Axes (operator's view) & $x$ right, $y$ forward, $z$ up \\
+    Stylus in the inkwell & $(0.000, 0.088, -0.066)$\,m \\
+    Publishing rate & $\approx\SI{1000}{\hertz}$ after the fix \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{The zero-current problem}
+On Ubuntu 24.04 the motors never produced any force, neither with the ROS~2 driver nor with the
+OpenHaptics examples and the vendor's \code{TouchCheckup}; on the same laptop under Windows
+forces worked, so the device was not faulty. \Cref{tab:diagnosis} summarises the diagnosis. The
+decisive test was a \code{usbmon} capture while a \SI{1}{\newton} force was commanded: all
+\num{4263} motor packets carried the zero-current value 2048, and with the raw command
+\code{CommandMotorDAC(3000)} all \num{35538} packets still carried 2048.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Diagnosis of the missing motor force on Linux.}
+  \label{tab:diagnosis}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Hypothesis & Test & Result \\
+    \midrule
+    USB permissions & \code{ls -l /dev/bus/usb/...} & excluded \\
+    Commands not sent & \code{usbmon} capture & sent and acknowledged \\
+    \textbf{Commands carry zero current} & decoding of the captured packets & \textbf{all 4263 = 2048} \\
+    Only force$\rightarrow$motor conversion wrong & raw DAC command 3000 & still 2048 (35\,538 packets) \\
+    Motor over-temperature & vendor temperature file & room temperature \\
+    Driver version, locale, config folder & 2024.09.19 vs 2025.12.10, \code{LC\_ALL}, empty config & no change \\
+    Wrong installation & clean reinstall & no change \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The library is closed source, so the conclusion was to bypass it: the library reads the device
+correctly but always sends zero current on this system.
+
+\section{USB protocol}
+The Touch is a USB~2.0 full-speed HID device with one interrupt IN and one interrupt OUT
+endpoint (64~bytes, \SI{1}{\milli\second} interval). The protocol was decoded from the captures
+of the vendor software; it is not official documentation, and field meanings marked as inferred
+come from sizes and behaviour. \Cref{tab:usb} gives the two periodic reports used by the driver.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Periodic HID reports of the Touch (decoded).}
+  \label{tab:usb}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Report & Direction & Content \\
+    \midrule
+    10 (12 B) & PC $\rightarrow$ device & ID, uint32 command counter, 3 $\times$ uint16 motor commands
+      (2048 = zero current), flag byte \code{0x03} (inferred) \\
+    11 (35 B) & device $\rightarrow$ PC & ID, uint32 device counter, echo of the last command counter,
+      int16 encoders \code{enc0}--\code{enc5} (arm joints, gimbal), status values;
+      stylus button~1 = bit~0 of byte~23, button~2 = bit~0 of byte~25 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+A first script sending report 10 directly showed that all three motors respond. The motor and
+encoder signs were measured by applying $\pm 400$ to each motor with the arm free: motors 0 and 1
+move their encoder in the opposite direction, motor 2 in the same. Two raw encoders also have
+the opposite sign of the OpenHaptics values.
+
+The stylus buttons were not in the vendor captures. \code{tools/usb/button\_sniffer.py} sends
+zero current, records the state reports and prints every byte that was constant during a
+\SI{5}{\second} baseline and changed later; on the lab device (three presses per button) only
+bytes 23 and 25 changed (2026-11-30).
+
+\section{Driver architecture}
+\code{touch\_raw\_driver} is organised in four layers (\cref{tab:driver}). It publishes
+\topic{/touch/pose}, \topic{/touch/joint\_states}, \topic{/touch/buttons} and the rendered force,
+and accepts Cartesian targets (\topic{/touch/target}), forces (\topic{/touch/force}), an enable
+flag and a mode: \code{position} (PID to a target), \code{float} (gravity compensation only) and
+\code{force} (gravity compensation plus a Cartesian force at the stylus, \cref{ch:touch-calib}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Layers of \code{touch\_raw\_driver}.}
+  \label{tab:driver}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Layer & Content \\
+    \midrule
+    USB & report 10 out, report 11 in, in a dedicated thread at about \SI{250}{\hertz} \\
+    Joint control & PID per joint with the measured signs, speed-limited reference, saturation, anti-windup \\
+    Kinematics & encoders $\rightarrow$ joint angles $\rightarrow$ position, analytic inverse kinematics \\
+    ROS~2 interface & topics above; parameters in \code{config/touch\_raw\_driver.yaml} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+On the lab PC, \topic{/touch/pose} was measured at \SI{99.99}{\hertz} with a standard deviation of
+the period of \SI{0.2}{\milli\second} (2026-11-17).

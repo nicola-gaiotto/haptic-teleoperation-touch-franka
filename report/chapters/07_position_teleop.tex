@@ -1,0 +1,57 @@
+\chapter{Position teleoperation Touch \texorpdfstring{$\rightarrow$}{->} FR3}\label{ch:position}
+
+\section{Mapping and clutch}
+\code{touch\_to\_franka} maps the stylus position $p_t$ to a robot target $p^\ast$ relative to the
+positions stored when the clutch is engaged,
+\begin{equation}
+  p^\ast = p_{f,0} + s\,(p_t - p_{t,0}),\label{eq:mapping}
+\end{equation}
+with scale $s=1$, so the robot never jumps when the coupling starts. \code{franka\_teleop} tracks the
+target with a proportional velocity loop,
+\begin{equation}
+  v = k_p\,(\mathrm{clip}(p^\ast) - p_f),\label{eq:pos-loop}
+\end{equation}
+followed by the speed limit, the workspace box and the command timeout. Releasing the clutch
+sends a zero velocity, so the stylus can be repositioned while the robot stays still (indexing).
+The clutch was first a ROS topic and later stylus button~1 (\cref{ch:pick}).
+
+\section{Results}
+On 2026-11-17 the mapping was first checked with the robot disabled (directions correct on all
+three axes), then the robot followed the stylus with $s = 1$ at a speed limit of 2 and then
+\SI{5}{\centi\metre\per\second}, with $k_p = \SI{3}{\per\second}$ and a $\pm\SI{10}{\centi\metre}$
+box. \Cref{fig:tracking} and \cref{tab:tracking} summarise the two recordings.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_franka_tracking.pdf}
+  \caption{Touch $\rightarrow$ FR3 tracking at \num{2} and \SI{5}{\centi\metre\per\second}
+    (2026-11-17). Target from the stylus and robot end effector relative to the ready pose; shaded
+    areas are outside the $\pm\SI{10}{\centi\metre}$ box, where the target is clipped; bottom row:
+    distance between the robot and the clipped target.}
+  \label{fig:tracking}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Position teleoperation on the real FR3 (2026-11-17).}
+  \label{tab:tracking}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    & max \SI{2}{\centi\metre\per\second} & max \SI{5}{\centi\metre\per\second} \\
+    \midrule
+    Recording length & \SI{50.0}{\second} & \SI{38.6}{\second} \\
+    Offset target $-$ stylus, std ($x,y,z$) & 0.07, 0.07, 0.10\,mm & 0.09, 0.08, 0.12\,mm \\
+    Lag robot vs target ($x,y,z$) & 1.22, 1.52, 1.12\,s & 0.33, 0.33, 0.35\,s \\
+    Error to clipped target, mean / p95 / max & 16.2 / 60.1 / 70.7\,mm & 8.1 / 17.4 / 21.9\,mm \\
+    Robot speed, max & \SI{2.1}{\centi\metre\per\second} & \SI{5.2}{\centi\metre\per\second} \\
+    Stylus speed, p95 & \SI{5.7}{\centi\metre\per\second} & \SI{6.0}{\centi\metre\per\second} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The mapping is exact (constant offset, scale 1); the box stopped the robot at
+$\pm\SI{10}{\centi\metre}$ when the stylus went further; with the stylus still, the robot settled
+within about \SI{1}{\milli\metre} of the target (dead band). At \SI{2}{\centi\metre\per\second} the
+robot was speed-saturated most of the time, hence the 1.2--1.5\,s lag; at
+\SI{5}{\centi\metre\per\second} the lag dropped to \SI{0.33}{\second}, equal to the time constant
+$1/k_p$. No robot error occurred in either recording.
