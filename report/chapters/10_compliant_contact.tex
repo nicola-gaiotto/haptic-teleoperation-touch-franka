@@ -89,6 +89,16 @@ tried and made it worse.
   \label{fig:velocity-bias}
 \end{figure}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{free_motion_compensation.pdf}
+  \caption{Norm of the force estimate in free motion (adm6; clutch held, speed above
+    \SI{0.02}{\metre\per\second}, away from the bin) before and after the capped $-Bv$
+    compensation. Samples above the \SI{5}{\newton} dead band drop from \SI{5.7}{\percent} to
+    \SI{0.7}{\percent}.}
+  \label{fig:free-comp}
+\end{figure}
+
 \paragraph{Soft stop.}
 Releasing the clutch used to send a zero velocity. In adm5 this caused a
 \code{joint\_velocity\_discontinuity} reflex exactly at a release while moving at
@@ -159,8 +169,30 @@ the contact forces with the earlier approaches. The workspace box was off in adm
 \end{figure}
 
 In adm6 the free motion reached \SI{0.129}{\metre\per\second} with acceleration p95
-\SI{0.30}{\metre\per\second\squared}; the compensated estimate in free motion had median
-\SI{1.9}{\newton} and p95 \SI{3.9}{\newton}, and the stylus force p95 was \SI{0.71}{\newton}. The
+\SI{0.30}{\metre\per\second\squared}. In free motion the norm of the force estimate had a median of
+\SI{3.2}{\newton} before and \SI{2.0}{\newton} after the velocity compensation
+(\cref{fig:free-comp}); the stylus force p95 was \SI{0.71}{\newton}. The robot followed the
+stylus with a distance of \SI{12}{\milli\metre} median and \SI{20}{\milli\metre} p95
+(\cref{fig:tracking-free}). Pushing the end effector down by hand (\cref{fig:hand-push}) the robot
+yields as a spring of about \SI{400}{\newton\per\metre} beyond the \SI{5}{\newton} dead band, with a
+loading/unloading loop due to the admittance damping, and returns when released.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{tracking_free_motion.pdf}
+  \caption{Free-motion tracking in adm6 (18--48\,s): robot position and target from the stylus
+    (dashed), and their distance while the clutch is held (shaded).}
+  \label{fig:tracking-free}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{hand_push.pdf}
+  \caption{Two hand pushes on the end effector in adm6: vertical force against displacement.
+    Dashed: steady-state model $d + K\,|\Delta z|$ with $d = \SI{5}{\newton}$,
+    $K = \SI{400}{\newton\per\metre}$.}
+  \label{fig:hand-push}
+\end{figure} The
 operator found the free motion clearly improved and the contact ``good''. One
 \code{joint\_velocity\_discontinuity} reflex occurred between two recordings on 2026-12-01; its
 cause is unknown because nothing was recorded.

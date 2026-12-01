@@ -263,6 +263,10 @@ def main():
     fig_velocity_bias(a.bags, a.out)
     fig_pick(a.bags, a.out)
     fig_calibration(a.calib, a.out)
+    import make_figures_extra as extra          # hand push, free-motion compensation, tracking
+    extra.fig_hand_push(a.bags, a.out)
+    print('free motion (raw median, comp median, raw>5N, comp>5N, vmax):', extra.fig_free_motion(a.bags, a.out))
+    print('tracking adm6 18-48 s (median, p95 mm):', extra.fig_tracking(a.bags, a.out))
 
 
 if __name__ == '__main__':
