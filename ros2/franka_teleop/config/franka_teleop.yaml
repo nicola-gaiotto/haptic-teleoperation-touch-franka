@@ -52,3 +52,4 @@ franka_teleop:
     admittance_tracking_gain: 2.0  # [1/s] robot pulled to x_r: v = v_r + gain (x_r - x)
     admittance_contact_damping: 0.0  # [N s/m] D in contact (0 = same as admittance_damping)
     admittance_contact_force: 2.0  # [N] force beyond the dead band at which D is fully the contact D
+    admittance_velocity_comp: [0.0, 0.0, 0.0]  # [N s/m] F_ext - B v before the admittance (lab 2026-12-01: ~[75, 35, 50])

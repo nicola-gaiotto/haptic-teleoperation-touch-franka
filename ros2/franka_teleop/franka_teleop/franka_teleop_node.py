@@ -162,6 +162,12 @@ class FrankaTeleop(Node):
         # contact normal; a constant high D would cap the free speed at K x max_offset / D.
         self.declare_parameter('admittance_contact_damping', 0.0)   # [N s/m]
         self.declare_parameter('admittance_contact_force', 2.0)     # [N]
+        # Velocity error of the force estimate [N s/m per axis], subtracted before the
+        # admittance: O_F_ext_hat_K - B * v. Lab 2026-12-01 (adm4c, adm4d, free motion at
+        # 5 cm/s): the estimate grows along the motion, B about [75, 35, 50] (r 0.7-0.8),
+        # likely unmodelled joint friction; the admittance read it as a resisting force, so
+        # the robot was slow and the contact damping switched on in free motion.
+        self.declare_parameter('admittance_velocity_comp', [0.0, 0.0, 0.0])
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -298,6 +304,13 @@ class FrankaTeleop(Node):
         """Environment force on the end effector [N], -(O_F_ext_hat_K - bias), first-order
         low-pass with time constant admittance_filter_tau at the loop rate."""
         w = self._arm.external_wrench()[:3]
+        comp = [float(v) for v in self.get_parameter('admittance_velocity_comp').value]
+        if len(comp) == 3 and any(c != 0.0 for c in comp):
+            try:
+                vel = self._arm.velocity()
+                w = [a - c * v for a, c, v in zip(w, comp, vel)]
+            except Exception:    # noqa: BLE001 - no velocity: uncompensated estimate
+                pass
         f = [-(a - b) for a, b in zip(w, self._wrench_bias)]
         tau = float(self.get_parameter('admittance_filter_tau').value)
         dt = 1.0 / float(self.get_parameter('rate').value)
