@@ -5,6 +5,13 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- Removed approaches that did not work in the lab (still in the git history; results in
+  docs/09): `control_mode` position and impedance (franky pose and impedance motions),
+  `cartesian_impedance` (libfranka internal Cartesian impedance), the first-order admittance,
+  `/franka/desired`. `admittance_mass` > 0 now selects the admittance, otherwise the plain
+  position loop; `admittance_damping` default 50 N s/m.
+- docs/09: contact handling with the second-order admittance, lab results.
+
 - franka_teleop: on clutch release the second-order admittance stops without its spring
   (stiffness 0), so the robot glides to rest instead of overshooting the release point and
   coming back (lab 2026-12-01, adm7_1607: 3-6 mm bounce on releases above 0.08 m/s).

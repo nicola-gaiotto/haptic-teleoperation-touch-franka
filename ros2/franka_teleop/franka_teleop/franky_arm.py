@@ -20,8 +20,7 @@ import franky
 class FrankyArm:
 
     def __init__(self, robot_ip, simulate=False, visualize=True, dynamics_factor=0.05,
-                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150,
-                 cartesian_impedance=None):
+                 torque_thresholds=None, force_thresholds=None, motion_duration_ms=150):
         self._stack = contextlib.ExitStack()
         self._duration = franky.Duration(int(motion_duration_ms))
         if simulate:
@@ -36,17 +35,8 @@ class FrankyArm:
                                       realtime_config=franky.RealtimeConfig.Ignore)
         else:
             # RealtimeConfig.Enforce (default): fails if the PC has no real-time kernel.
-            if cartesian_impedance:
-                # libfranka's internal controller in Cartesian impedance mode, with the given
-                # stiffness [N/m x3, N m/rad x3]: pose/velocity motions stay smooth (motion
-                # generator), but the robot complies when blocked.
-                self.robot = franky.Robot(robot_ip,
-                                          controller_mode=franky.ControllerMode.CartesianImpedance)
-            else:
-                self.robot = franky.Robot(robot_ip)
+            self.robot = franky.Robot(robot_ip)
         self.robot.relative_dynamics_factor = float(dynamics_factor)
-        if cartesian_impedance and not simulate:
-            self.robot.set_cartesian_impedance([float(v) for v in cartesian_impedance])
         if torque_thresholds is not None and force_thresholds is not None:
             self.robot.set_collision_behavior(list(torque_thresholds), list(force_thresholds))
 
@@ -56,33 +46,6 @@ class FrankyArm:
         Raises the exception of a previous asynchronous motion if it failed."""
         motion = franky.CartesianVelocityMotion(
             franky.Twist(list(linear), [0.0, 0.0, 0.0]), duration=self._duration)
-        self.robot.move(motion, asynchronous=True)
-
-    def send_pose(self, position, quaternion):
-        """Start (or replace) a Cartesian motion to the absolute pose position [m] (base
-        frame) with orientation quaternion [x, y, z, w]. franky plans a smooth (jerk-limited)
-        trajectory from the current state, also when it replaces a running motion, so the
-        target can be updated at every tick. Raises a stored motion exception, if any."""
-        import numpy as np
-        target = franky.Affine(np.array(position, dtype=float), np.array(quaternion, dtype=float))
-        motion = franky.CartesianMotion(target, franky.ReferenceType.Absolute)
-        self.robot.move(motion, asynchronous=True)
-
-    def send_impedance(self, position, quaternion, translational_stiffness,
-                       rotational_stiffness, exponential_decay):
-        """Start (or replace) a Cartesian impedance motion towards the absolute pose
-        position [m] / quaternion [x, y, z, w]. The robot is pulled to the pose by a virtual
-        spring (translational_stiffness [N/m], rotational_stiffness [N m/rad]) with critical
-        damping, computed by franky from joint torques at 1 kHz; the target is low-pass filtered
-        inside franky (exponential_decay per 1 ms step). The motion has no end: it keeps
-        holding the last pose until replaced. Raises a stored motion exception, if any."""
-        import numpy as np
-        target = franky.Affine(np.array(position, dtype=float), np.array(quaternion, dtype=float))
-        motion = franky.ExponentialImpedanceMotion(
-            target, franky.ReferenceType.Absolute,
-            translational_stiffness=float(translational_stiffness),
-            rotational_stiffness=float(rotational_stiffness),
-            exponential_decay=float(exponential_decay))
         self.robot.move(motion, asynchronous=True)
 
     def move_joints(self, q):
@@ -119,10 +82,6 @@ class FrankyArm:
         """Last end-effector position commanded by the motion generator (O_T_EE_c) [m]: the
         reference the internal controller pulls the robot towards."""
         return [float(v) for v in self.robot.state.O_T_EE_c.translation]
-
-    def desired_position(self):
-        """Desired end-effector position used by the controller (O_T_EE_d) [m]."""
-        return [float(v) for v in self.robot.state.O_T_EE_d.translation]
 
     def external_wrench(self):
         """Estimated external wrench on the end effector, O_F_ext_hat_K: [Fx, Fy, Fz] in N

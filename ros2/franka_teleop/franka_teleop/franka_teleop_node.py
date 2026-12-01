@@ -14,24 +14,18 @@ Two inputs, the most recent fresh one is used:
     v = position_gain * (target - position), clipped to the workspace box. The loop runs
     here, at `rate`, with the robot pose read at the same tick.
 
-Impedance mode (control_mode: impedance, 2026-11-30): instead of the velocity loop, the
-target is sent to franky as an ExponentialImpedanceMotion: the robot is pulled to it by a
-virtual spring (impedance_stiffness) computed from joint torques. In contact the force is
-about stiffness x (target - position), bounded by keeping the target within
-impedance_max_offset of the robot; contact_force_limit, max_speed and max_accel are not used.
-
-Admittance (admittance_damping > 0, velocity mode, 2026-11-30): the robot also moves along
-the measured environment force, v += (|f| - admittance_deadband) / admittance_damping, with
-f low-pass filtered (admittance_filter_tau). In steady contact the force is about
-admittance_damping x position_gain x (target - position), and the target is kept within
-impedance_max_offset of the robot, so the force is bounded. With the robot enabled and the
-stylus still, a hand push moves the robot, which springs back when released.
-With admittance_mass > 0 the admittance is second order instead (limits.Admittance, as in
-Pagliara et al. 2024): M a + D v + K (x_r - target) = f_env for a reference x_r, with
-M = admittance_mass, D = admittance_damping, K = admittance_stiffness, acceleration and jerk
-limited (max_accel, admittance_max_jerk); the robot is sent v_r + admittance_tracking_gain *
-(x_r - position). Steady contact force = K x (target - x_r), bounded by K x
-impedance_max_offset + deadband.
+Admittance (admittance_mass > 0, 2026-12-01, as in Pagliara et al. 2024): a reference x_r
+follows M a + D v + K (x_r - target) = f_env, with M = admittance_mass, D =
+admittance_damping (rising to admittance_contact_damping in contact), K =
+admittance_stiffness and f_env the environment force (O_F_ext_hat_K minus its value at
+enable, minus a velocity-dependent error B v, low-pass filtered, dead band). x_r is
+acceleration and jerk limited (max_accel, admittance_max_jerk); the robot is sent
+v_r + admittance_tracking_gain * (x_r - position). The target is kept within
+impedance_max_offset of x_r, so the steady contact force is about K x impedance_max_offset +
+deadband. With the stylus still, a hand push moves the robot, which springs back when
+released. On clutch release x_r glides to rest (damping only) instead of a velocity step.
+Approaches tried and removed (lab 2026-11-24 to 11-30, see docs/09 and CHANGELOG): franky impedance and
+pose motions, libfranka internal Cartesian impedance, first-order admittance.
 
 Safety behaviour:
   - starts DISABLED: the robot moves only after `/franka/enable` receives true;
@@ -59,7 +53,6 @@ Topics and services:
   publishes   /franka/status                        std_msgs/String
   publishes   /franka/reference                     geometry_msgs/Point, commanded pose O_T_EE_c
                                                     (reference of the internal controller)
-  publishes   /franka/desired                       geometry_msgs/Point, desired pose O_T_EE_d
   publishes   /franka/workspace_centre              geometry_msgs/Point (box centre, when enabled)
   publishes   /franka/wrench_ext                    geometry_msgs/WrenchStamped, estimated external
                                                     wrench O_F_ext_hat_K (base frame), at wrench_rate
@@ -81,10 +74,9 @@ from std_srvs.srv import Trigger
 
 from franka_teleop.franky_arm import FrankyArm, FrankyGripper
 from franka_teleop.limits import (apply_workspace, clamp_speed, clip_to_box, is_zero,
-                                  apply_floor, limit_contact, limit_target_into_contact,
+                                  apply_floor, limit_contact,
                                   limit_offset, position_to_velocity, ramp_velocity,
-                                  admittance_velocity, Admittance, deadband_force,
-                                  twist_to_velocity)
+                                  Admittance, deadband_force, twist_to_velocity)
 
 
 class FrankaTeleop(Node):
@@ -126,33 +118,14 @@ class FrankaTeleop(Node):
         # Negative = off. Measure the table / object height in the lab before lowering it.
         self.declare_parameter('min_height', 0.10)
         self.declare_parameter('rate', 20.0)
-        # 'velocity': proportional position loop -> short velocity motions (default).
-        # 'position': the target pose is sent to franky (CartesianMotion), which plans a
-        # jerk-limited trajectory and replaces it at every new target (lab 2026-11-24: the
-        # velocity mode with dynamics_factor 0.3 triggered 'joint_velocity_discontinuity').
-        # In position mode max_speed/position_gain/max_accel are not used: the speed is set
-        # by dynamics_factor. Only /franka/target is accepted.
-        self.declare_parameter('control_mode', 'velocity')
-        self.declare_parameter('pose_resend_threshold', 0.0005)   # [m] position mode
-        # Impedance mode (control_mode: impedance): the robot is pulled to the target by a
-        # virtual spring; in contact the force is about stiffness x (target - position), and
-        # the target is kept within impedance_max_offset of the robot (force bound).
-        self.declare_parameter('impedance_stiffness', 300.0)        # [N/m]
-        self.declare_parameter('impedance_rot_stiffness', 30.0)     # [N m/rad]
-        self.declare_parameter('impedance_decay', 0.01)             # target filter per 1 ms
+        # Admittance: the target is kept within this distance of x_r (contact force bound).
         self.declare_parameter('impedance_max_offset', 0.03)        # [m]
-        # libfranka internal Cartesian impedance (empty = default joint impedance controller):
-        # [Kx, Ky, Kz N/m, Krx, Kry, Krz N m/rad], e.g. [300, 300, 300, 30, 30, 30]. Used with
-        # control_mode velocity or position: smooth motion generator, compliant robot.
-        self.declare_parameter('cartesian_impedance', [0.0])
-        # Admittance in velocity mode [N s/m] (0 = off): see the module docstring. Virtual
-        # stiffness = admittance_damping x position_gain; force bound = that x
-        # impedance_max_offset (+ deadband).
-        self.declare_parameter('admittance_damping', 0.0)
+        # Admittance (see the module docstring): D in free motion [N s/m].
+        self.declare_parameter('admittance_damping', 50.0)
         self.declare_parameter('admittance_deadband', 2.0)      # [N]
         self.declare_parameter('admittance_filter_tau', 0.03)   # [s] force low-pass
         # Second-order admittance (2026-12-01): mass > 0 turns it on (see module docstring).
-        self.declare_parameter('admittance_mass', 0.0)          # [kg] (0 = first order)
+        self.declare_parameter('admittance_mass', 0.0)          # [kg] (0 = admittance off)
         self.declare_parameter('admittance_stiffness', 400.0)   # [N/m]
         self.declare_parameter('admittance_max_jerk', 100.0)    # [m/s^3]
         self.declare_parameter('admittance_tracking_gain', 2.0) # [1/s] robot -> x_r
@@ -202,10 +175,7 @@ class FrankaTeleop(Node):
             dynamics_factor=float(self.get_parameter('dynamics_factor').value),
             torque_thresholds=[float(v) for v in self.get_parameter('torque_thresholds').value],
             force_thresholds=[float(v) for v in self.get_parameter('force_thresholds').value],
-            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value),
-            cartesian_impedance=self._cartesian_impedance())
-
-        self._compliant = self._cartesian_impedance() is not None
+            motion_duration_ms=int(self.get_parameter('motion_duration_ms').value))
 
         if bool(self.get_parameter('go_home').value):
             home = [float(v) for v in self.get_parameter('home_joints').value]
@@ -237,8 +207,6 @@ class FrankaTeleop(Node):
         self._adm_hold = None
         self._adm_hold_t = 0.0
         self._vel_sent = [0.0, 0.0, 0.0]   # last velocity sent (for max_accel)
-        self._quat = None
-        self._pose_sent = None
 
         cmd_topic = str(self.get_parameter('cmd_topic').value)
         self.create_subscription(Twist, cmd_topic, self._on_twist, 10)
@@ -249,7 +217,6 @@ class FrankaTeleop(Node):
         self._pub_status = self.create_publisher(String, '/franka/status', 10)
         self._pub_centre = self.create_publisher(Point, '/franka/workspace_centre', 10)
         self._pub_ref = self.create_publisher(Point, '/franka/reference', 10)
-        self._pub_des = self.create_publisher(Point, '/franka/desired', 10)
         self._pub_wrench = self.create_publisher(WrenchStamped, '/franka/wrench_ext', 10)
         self._wrench_warned = False
         self.create_service(Trigger, '/franka/recover', self._on_recover)
@@ -352,8 +319,7 @@ class FrankaTeleop(Node):
                 self.get_logger().error(
                     f'Cannot enable, robot error: {self._error}. Call /franka/recover first.')
                 return
-            self._centre, self._quat = self._arm.pose()
-            self._pose_sent = None
+            self._centre, _ = self._arm.pose()
             self._wrench_bias = None
             self._contact_latched = False
             self._f_filt = None
@@ -431,43 +397,18 @@ class FrankaTeleop(Node):
         try:
             position, _ = self._arm.pose()
             half = [float(v) for v in self.get_parameter('workspace_half_size').value]
-            mode = str(self.get_parameter('control_mode').value)
-            if mode == 'position':
-                self._position_step(position, half, fresh_target)
-                return
-            if mode == 'impedance':
-                self._impedance_step(position, half, fresh_target)
-                return
             if fresh_target:
                 target = clip_to_box(self._target, self._centre, half)
-                ref = position
-                if self._compliant:
-                    # Compliant robot (cartesian_impedance): close the loop on the commanded
-                    # reference, not on the measured position, and keep the target within
-                    # impedance_max_offset of the robot. Blocked by an object, the reference
-                    # then stops at most that far inside it: force <= stiffness x offset
-                    # (lab 2026-11-30, imp2: a loop on the measured position kept moving the
-                    # reference into a rigid bin, 15-35 N).
-                    target = limit_offset(
-                        target, position, float(self.get_parameter('impedance_max_offset').value))
-                    ref = self._arm.commanded_position()
-                damping = float(self.get_parameter('admittance_damping').value)
                 mass = float(self.get_parameter('admittance_mass').value)
                 if mass > 0.0 and self._wrench_bias is not None:
                     self._adm_hold = None
-                    vel = self._admittance2_step(target, position, mass, damping)
+                    vel = self._admittance2_step(
+                        target, position, mass,
+                        float(self.get_parameter('admittance_damping').value))
                 else:
-                    if damping > 0.0:
-                        target = limit_offset(
-                            target, position,
-                            float(self.get_parameter('impedance_max_offset').value))
                     vel = position_to_velocity(
-                        target, ref, float(self.get_parameter('position_gain').value),
+                        target, position, float(self.get_parameter('position_gain').value),
                         float(self.get_parameter('position_deadband').value))
-                    if damping > 0.0 and self._wrench_bias is not None:
-                        vel = [v + a for v, a in zip(vel, admittance_velocity(
-                            self._filtered_env_force(), damping,
-                            float(self.get_parameter('admittance_deadband').value)))]
             elif self._adm_soft_stop(position, fresh_vel):
                 # Clutch released while x_r was moving: let the admittance bring it to rest
                 # (damped, acceleration and jerk limited) instead of a velocity step to zero.
@@ -520,77 +461,6 @@ class FrankaTeleop(Node):
             self._error = str(exc)
             self._disable(f'robot error: {exc}')
 
-    def _position_step(self, position, half, fresh_target):
-        """Position mode: send the (limited) target pose to franky."""
-        if not fresh_target:
-            if self._moving:       # hold the current pose (same motion type, no switch)
-                self._arm.send_pose(position, self._quat)
-                self._moving = False
-                self._pose_sent = None
-            return
-        target = clip_to_box(self._target, self._centre, half)
-        min_z = float(self.get_parameter('min_height').value)
-        if min_z >= 0.0 and target[2] < min_z:
-            target[2] = min_z
-        # Keep the target close to the robot: with a compliant controller (cartesian_impedance)
-        # the contact force is then at most stiffness x impedance_max_offset (lab 2026-11-30,
-        # imp2: a velocity reference kept moving into the contact and the force reached 30 N).
-        target = limit_offset(target, position,
-                              float(self.get_parameter('impedance_max_offset').value))
-        limit = float(self.get_parameter('contact_force_limit').value)
-        if limit > 0.0 and self._wrench_bias is not None:
-            w = self._arm.external_wrench()[:3]
-            f_env = [-(a - b) for a, b in zip(w, self._wrench_bias)]
-            target, limited = limit_target_into_contact(target, position, f_env, limit)
-            if limited:
-                self.get_logger().warn(
-                    'Contact force above the limit ('
-                    + ', '.join(f'{v:+.1f}' for v in f_env) + ' N): not pushing further.',
-                    throttle_duration_sec=1.0)
-        thr = float(self.get_parameter('pose_resend_threshold').value)
-        if self._pose_sent is not None and math.dist(target, self._pose_sent) < thr:
-            return
-        self._arm.send_pose(target, self._quat)
-        self._pose_sent = list(target)
-        self._moving = True
-
-    def _cartesian_impedance(self):
-        k = [float(v) for v in self.get_parameter('cartesian_impedance').value]
-        if len(k) != 6 or min(k) <= 0.0:
-            return None
-        self.get_logger().warn('Internal Cartesian impedance controller, stiffness '
-                               + str(k))
-        return k
-
-    def _send_impedance(self, target):
-        self._arm.send_impedance(
-            target, self._quat,
-            float(self.get_parameter('impedance_stiffness').value),
-            float(self.get_parameter('impedance_rot_stiffness').value),
-            float(self.get_parameter('impedance_decay').value))
-
-    def _impedance_step(self, position, half, fresh_target):
-        """Impedance mode: send the (limited) target as the spring anchor. The contact force
-        is bounded by stiffness x impedance_max_offset; contact_force_limit is not used."""
-        if not fresh_target:
-            if self._moving or self._pose_sent is None:   # hold where the robot is
-                self._send_impedance(position)
-                self._moving = False
-                self._pose_sent = list(position)
-            return
-        target = clip_to_box(self._target, self._centre, half)
-        min_z = float(self.get_parameter('min_height').value)
-        if min_z >= 0.0 and target[2] < min_z:
-            target[2] = min_z
-        target = limit_offset(target, position,
-                              float(self.get_parameter('impedance_max_offset').value))
-        thr = float(self.get_parameter('pose_resend_threshold').value)
-        if self._pose_sent is not None and math.dist(target, self._pose_sent) < thr:
-            return
-        self._send_impedance(target)
-        self._pose_sent = list(target)
-        self._moving = True
-
     # ------------------------------------------------------------------ helpers
     def _disable(self, reason):
         self._enabled = False
@@ -601,13 +471,7 @@ class FrankaTeleop(Node):
         self._last_target = None
         if not self._error:
             try:
-                mode = str(self.get_parameter('control_mode').value)
-                if mode == 'position' and self._quat is not None:
-                    self._arm.send_pose(self._arm.pose()[0], self._quat)   # hold, same type
-                elif mode == 'impedance' and self._quat is not None:
-                    self._send_impedance(self._arm.pose()[0])             # hold, same type
-                else:
-                    self._arm.stop()
+                self._arm.stop()
             except Exception as exc:  # noqa: BLE001
                 self._error = str(exc)
         self.get_logger().warn(f'DISABLED ({reason}).')
@@ -627,8 +491,6 @@ class FrankaTeleop(Node):
         try:
             r = self._arm.commanded_position()
             self._pub_ref.publish(Point(x=r[0], y=r[1], z=r[2]))
-            d = self._arm.desired_position()
-            self._pub_des.publish(Point(x=d[0], y=d[1], z=d[2]))
         except Exception:            # noqa: BLE001 - not available (e.g. sim)
             pass
         state = 'ERROR: ' + self._error if self._error else (

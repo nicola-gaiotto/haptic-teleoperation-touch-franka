@@ -69,20 +69,6 @@ def ramp_velocity(prev, desired, max_accel, dt):
     return [a + v * step / n for a, v in zip(prev, d)]
 
 
-def limit_target_into_contact(target, position, f_env, limit):
-    """Position-mode version of limit_contact: if |f_env| > limit, remove the component of
-    (target - position) that points further into the contact (against f_env)."""
-    n = math.sqrt(sum(f * f for f in f_env))
-    if limit <= 0.0 or n <= limit:
-        return list(target), False
-    u = [f / n for f in f_env]
-    d = [t - p for t, p in zip(target, position)]
-    dn = sum(a * b for a, b in zip(d, u))
-    if dn >= 0.0:
-        return list(target), False
-    return [p + a - dn * c for p, a, c in zip(position, d, u)], True
-
-
 def is_zero(vel, eps=1e-6):
     return all(abs(v) < eps for v in vel)
 
@@ -152,21 +138,6 @@ def limit_offset(target, position, max_offset):
         return list(target)
     k = max_offset / n
     return [p + k * v for p, v in zip(position, d)]
-
-
-def admittance_velocity(f_env, damping, deadband=0.0):
-    """Admittance: velocity [m/s] the robot yields to the environment force f_env [N] (base
-    frame), v = (|f| - deadband) / damping along f (zero below deadband or if damping <= 0).
-    Added to the position loop v = gain * (target - position), the robot in steady contact
-    pushes with |f| = damping * gain * |target - position|: a virtual spring of stiffness
-    damping x gain [N/m], made with the proven velocity mode (lab 2026-11-30, imp6a: the
-    libfranka internal Cartesian impedance left the robot rigid, about 12000 N/m with K=200).
-    The deadband hides the bias of the force estimate in free motion (about 1-4 N)."""
-    n = math.sqrt(sum(f * f for f in f_env))
-    if damping <= 0.0 or n <= max(deadband, 0.0):
-        return [0.0, 0.0, 0.0]
-    k = (n - max(deadband, 0.0)) / (n * damping)
-    return [k * f for f in f_env]
 
 
 def deadband_force(f, deadband):
