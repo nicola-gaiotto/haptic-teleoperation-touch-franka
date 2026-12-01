@@ -79,7 +79,7 @@ class TouchToFranka(Node):
         self.declare_parameter('ff_gain', 0.03)               # Touch N per robot N
         self.declare_parameter('ff_deadband', 0.5)            # [N] robot side
         self.declare_parameter('ff_filter_alpha', 0.2)        # low-pass, per wrench sample
-        self.declare_parameter('max_force', 0.7)              # [N] total on the Touch
+        self.declare_parameter('max_force', 1.0)              # [N] total on the Touch (= driver max_force)
         self.declare_parameter('wrench_timeout', 0.1)         # [s]
         # Position-position coupling (tutor 2026-11-24): F = k * (robot - target) at the stylus
         self.declare_parameter('pp_enabled', False)
