@@ -120,3 +120,56 @@ def test_limit_offset_bounds_distance_to_robot():
     out = limit_offset([0.0, 0.0, -0.10], [0.0, 0.0, 0.0], 0.03)
     assert abs(out[2] + 0.03) < 1e-12 and out[0] == 0.0
     assert limit_offset([1.0, 1.0, 1.0], [0.0, 0.0, 0.0], 0.0) == [1.0, 1.0, 1.0]
+
+
+def test_admittance_velocity():
+    from franka_teleop.limits import admittance_velocity
+    assert admittance_velocity([0.0, 0.0, 1.5], 100.0, 2.0) == [0.0, 0.0, 0.0]
+    assert admittance_velocity([0.0, 0.0, 10.0], 0.0, 2.0) == [0.0, 0.0, 0.0]
+    v = admittance_velocity([0.0, 0.0, 10.0], 100.0, 2.0)
+    assert _close(v, [0.0, 0.0, 0.08])
+    # steady contact: gain * offset balances the admittance -> force = damping * gain * offset
+    gain, damping, offset = 8.0, 100.0, 0.01
+    f = damping * gain * offset + 2.0
+    assert _close(admittance_velocity([0.0, 0.0, f], damping, 2.0), [0.0, 0.0, gain * offset])
+
+
+def test_admittance_second_order_tracks_and_bounds_contact_force():
+    from franka_teleop.limits import Admittance, deadband_force
+    assert deadband_force([0.0, 0.0, 2.0], 3.0) == [0.0, 0.0, 0.0]
+    assert _close(deadband_force([0.0, 0.0, 5.0], 3.0), [0.0, 0.0, 2.0])
+    M, D, K, dt = 3.0, 70.0, 400.0, 0.02
+    adm = Admittance()
+    adm.reset([0.0, 0.0, 0.0])
+    for _ in range(200):                       # free motion: converges to the target
+        x, v = adm.step([0.0, 0.0, 0.01], [0.0, 0.0, 0.0], M, D, K, dt, 0.2, 2.0, 20.0)
+    assert abs(x[2] - 0.01) < 1e-4 and abs(v[2]) < 1e-3
+    adm.reset([0.0, 0.0, 0.0])                 # contact: wall at z = 0, 3000 N/m (adm1 fit)
+    for _ in range(500):
+        f = [0.0, 0.0, max(0.0, -adm.x[2]) * 3000.0]
+        x, v = adm.step([0.0, 0.0, -0.02], f, M, 300.0, K, dt, 0.2, 2.0, 100.0)
+    f = max(0.0, -x[2]) * 3000.0
+    assert abs(f - K * (x[2] + 0.02)) < 0.05 and 6.9 < f < 7.2  # K x 2 cm, shared with the wall
+
+
+def test_admittance_jerk_limit_smooths_force_spike():
+    from franka_teleop.limits import Admittance
+    adm = Admittance()
+    adm.reset([0.0, 0.0, 0.0])
+    x, v = adm.step([0.0, 0.0, 0.0], [10.0, 0.0, 0.0], 3.0, 70.0, 400.0, 0.02, 0.2, 2.0, 20.0)
+    assert abs(adm.a[0] - 0.4) < 1e-9          # jerk 20 m/s^3 x 0.02 s, not 10/3 m/s^2
+    assert abs(v[0] - 0.008) < 1e-9
+
+
+def test_admittance_without_spring_stops_without_coming_back():
+    from franka_teleop.limits import Admittance
+    # Soft stop on clutch release (stiffness 0): x_r glides to rest, never reverses.
+    adm = Admittance()
+    adm.reset([0.0, 0.0, 0.0])
+    adm.v = [0.12, 0.0, 0.0]
+    xs = []
+    for _ in range(100):
+        adm.step(list(adm.x), [0.0, 0.0, 0.0], 3.0, 50.0, 0.0, 0.02, 0.15, 2.0, 100.0)
+        xs.append(adm.x[0])
+    assert all(b >= a - 1e-12 for a, b in zip(xs, xs[1:]))
+    assert abs(adm.v[0]) < 1e-3

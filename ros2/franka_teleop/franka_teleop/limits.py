@@ -152,3 +152,82 @@ def limit_offset(target, position, max_offset):
         return list(target)
     k = max_offset / n
     return [p + k * v for p, v in zip(position, d)]
+
+
+def admittance_velocity(f_env, damping, deadband=0.0):
+    """Admittance: velocity [m/s] the robot yields to the environment force f_env [N] (base
+    frame), v = (|f| - deadband) / damping along f (zero below deadband or if damping <= 0).
+    Added to the position loop v = gain * (target - position), the robot in steady contact
+    pushes with |f| = damping * gain * |target - position|: a virtual spring of stiffness
+    damping x gain [N/m], made with the proven velocity mode (lab 2026-11-30, imp6a: the
+    libfranka internal Cartesian impedance left the robot rigid, about 12000 N/m with K=200).
+    The deadband hides the bias of the force estimate in free motion (about 1-4 N)."""
+    n = math.sqrt(sum(f * f for f in f_env))
+    if damping <= 0.0 or n <= max(deadband, 0.0):
+        return [0.0, 0.0, 0.0]
+    k = (n - max(deadband, 0.0)) / (n * damping)
+    return [k * f for f in f_env]
+
+
+def deadband_force(f, deadband):
+    """Smooth dead zone on the force norm: zero below deadband, (|f| - deadband) along f
+    above it (no step at the threshold)."""
+    n = math.sqrt(sum(v * v for v in f))
+    if n <= max(deadband, 0.0) or n == 0.0:
+        return [0.0, 0.0, 0.0]
+    k = (n - max(deadband, 0.0)) / n
+    return [k * v for v in f]
+
+
+class Admittance:
+    """Second-order admittance for the robot reference x_r (pure math, unit-tested):
+
+        M * a + D * v + K * (x_r - target) = f_env
+
+    as in Pagliara et al. (CASE 2024, Eq. 7): virtual mass M [kg], damping D [N s/m], stiffness
+    K [N/m]; f_env = force of the environment on the robot [N], base frame. The acceleration is
+    limited to max_accel and its change to max_jerk (Omarali et al., TAROS 2019, keep the
+    Franka velocity, acceleration and jerk limits), so a short spike of the force estimate
+    cannot change the commanded velocity at once (lab 2026-11-30, adm2: with a first-order
+    admittance a 5-7.5 N spike during braking caused 'joint_velocity_discontinuity').
+    Steady state in contact: f_env = K * (target - x_r).
+    """
+
+    def __init__(self):
+        self.x = None
+        self.v = [0.0, 0.0, 0.0]
+        self.a = [0.0, 0.0, 0.0]
+
+    def reset(self, position):
+        self.x = list(position)
+        self.v = [0.0, 0.0, 0.0]
+        self.a = [0.0, 0.0, 0.0]
+
+    def step(self, target, f_env, mass, damping, stiffness, dt, max_speed=0.0,
+             max_accel=0.0, max_jerk=0.0):
+        # Damping and stiffness implicit (backward Euler): with explicit Euler, D dt / M >= 2
+        # (e.g. D 300, M 3, dt 0.02) makes the velocity alternate sign at every step.
+        k = dt / mass
+        den = 1.0 + k * damping + k * dt * stiffness
+        v_new = [(v + k * (f - stiffness * (x + v * dt - t))) / den
+                 for f, v, x, t in zip(f_env, self.v, self.x, target)]
+        a = [(n - o) / dt for n, o in zip(v_new, self.v)]
+        if max_jerk > 0.0:
+            da = [n - o for n, o in zip(a, self.a)]
+            a = [o + d for o, d in zip(self.a, _clip_norm(da, max_jerk * dt))]
+        if max_accel > 0.0:
+            a = _clip_norm(a, max_accel)
+        v = [v + ai * dt for v, ai in zip(self.v, a)]
+        if max_speed > 0.0:
+            v = _clip_norm(v, max_speed)
+        self.a = a
+        self.v = v
+        self.x = [x + vi * dt for x, vi in zip(self.x, v)]
+        return list(self.x), list(self.v)
+
+
+def _clip_norm(vec, limit):
+    n = math.sqrt(sum(v * v for v in vec))
+    if n <= limit or n == 0.0:
+        return list(vec)
+    return [v * limit / n for v in vec]

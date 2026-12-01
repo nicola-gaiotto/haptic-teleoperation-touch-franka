@@ -69,7 +69,7 @@ def wall_force(target, centre, half_size, stiffness, yaw_deg=0.0, max_force=1.0)
 
 
 def coupling_force(target, robot, stiffness, deadband=0.0, scale=1.0, yaw_deg=0.0,
-                   max_force=1.0):
+                   max_force=1.0, error_rate=None, damping=0.0):
     """Position-position coupling force [N] for the Touch, in touch_base.
 
     target, robot: robot base frame [m] (target = where the stylus asks the robot to be).
@@ -78,6 +78,12 @@ def coupling_force(target, robot, stiffness, deadband=0.0, scale=1.0, yaw_deg=0.
     pulled towards the robot: a robot that lags or is stopped by a contact is felt directly,
     without the F_ext estimate. Smooth dead zone on |e| (deadband [m], robot side); norm
     limited to max_force.
+
+    With damping > 0 [N s/m at the stylus] and error_rate = d(robot - target)/dt [m/s, robot
+    base frame], a damping term on the error rate is added outside the dead zone:
+    F = stiffness * e + damping * de/dt, the virtual impedance on the motion error of Pagliara
+    et al. (CASE 2024, Eq. 12; 2025, Eq. 29) and the PD position-position law of the
+    bilateral teleoperation literature.
     """
     er = [r - t for r, t in zip(robot, target)]
     n = math.sqrt(sum(v * v for v in er))
@@ -87,7 +93,12 @@ def coupling_force(target, robot, stiffness, deadband=0.0, scale=1.0, yaw_deg=0.
     c = math.cos(math.radians(yaw_deg))
     s = math.sin(math.radians(yaw_deg))
     e = [c * er[0] + s * er[1], -s * er[0] + c * er[1], er[2]]
-    return limit_norm([stiffness * v for v in e], max_force)
+    f = [stiffness * v for v in e]
+    if damping > 0.0 and error_rate is not None:
+        r = [v / scale for v in error_rate]
+        d = [c * r[0] + s * r[1], -s * r[0] + c * r[1], r[2]]
+        f = [a + damping * b for a, b in zip(f, d)]
+    return limit_norm(f, max_force)
 
 
 class ForceFeedback:

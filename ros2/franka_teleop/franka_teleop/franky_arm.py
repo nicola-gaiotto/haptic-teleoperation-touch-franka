@@ -110,10 +110,19 @@ class FrankyArm:
         p = self.robot.current_cartesian_state.pose.end_effector_pose
         return [float(v) for v in p.translation], [float(v) for v in p.quaternion]
 
+    def velocity(self):
+        """Measured end-effector linear velocity [m/s], base frame."""
+        tw = self.robot.current_cartesian_state.velocity.end_effector_twist
+        return [float(v) for v in tw.linear]
+
     def commanded_position(self):
         """Last end-effector position commanded by the motion generator (O_T_EE_c) [m]: the
         reference the internal controller pulls the robot towards."""
         return [float(v) for v in self.robot.state.O_T_EE_c.translation]
+
+    def desired_position(self):
+        """Desired end-effector position used by the controller (O_T_EE_d) [m]."""
+        return [float(v) for v in self.robot.state.O_T_EE_d.translation]
 
     def external_wrench(self):
         """Estimated external wrench on the end effector, O_F_ext_hat_K: [Fx, Fy, Fz] in N

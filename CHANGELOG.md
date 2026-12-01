@@ -4,7 +4,25 @@ All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
+
+- franka_teleop: on clutch release the second-order admittance stops without its spring
+  (stiffness 0), so the robot glides to rest instead of overshooting the release point and
+  coming back (lab 2026-12-01, adm7_1607: 3-6 mm bounce on releases above 0.08 m/s).
 ### Added
+- Second-order admittance and pp damping (2026-12-01, untested on the robot), after the
+  literature check (Omarali et al. TAROS 2019, Touch -> Panda velocity interface with a
+  damping term and jerk limits; Pagliara et al. CASE 2024 / 2025, admittance M-D-K and a
+  stiffness + damping force on the Touch). `franka_teleop` `admittance_mass` > 0:
+  `M a + D v + K (x_r - target) = f_env` (implicit integration, acceleration and jerk limited),
+  damping raised from `admittance_damping` to `admittance_contact_damping` in contact.
+  `touch_to_franka` `pp_damping`: Touch force `K e + D de/dt`. Offline simulation with the
+  bin stiffness fitted on adm1 (~3000 N/m): steady 11 N, no oscillation up to 6000 N/m;
+  impact peaks grow with approach speed (sim 16 N at 5 cm/s, 30 N at 15 cm/s).
+- Admittance in velocity mode (2026-11-30, `admittance_damping` > 0, untested): the robot
+  yields along the measured contact force; virtual stiffness = damping x position_gain, force
+  bounded via `impedance_max_offset`. Reason: lab 2026-11-30 (imp6a) the libfranka internal
+  Cartesian impedance left the robot rigid (about 12000 N/m measured with K = 200);
+  `/franka/desired` (O_T_EE_d) published for that diagnosis.
 - Stylus buttons (2026-11-30): found in the USB report with `tools/usb/button_sniffer.py`
   (bit 0 of bytes 23 and 25); `touch_raw_driver` publishes `/touch/buttons` (sensor_msgs/Joy).
   `touch_to_franka` (`buttons_enabled`): hold button 1 = clutch, press button 2 = toggle the

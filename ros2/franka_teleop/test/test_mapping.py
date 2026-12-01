@@ -118,3 +118,14 @@ def test_stylus_buttons_first_message_never_toggles_gripper():
     b = StylusButtons()
     assert b.update([1, 1]) == (True, None)
     assert b.update([]) == (False, None)         # missing buttons read as not pressed
+
+
+def test_coupling_force_damping_term():
+    from franka_teleop.mapping import coupling_force
+    f0 = coupling_force([0, 0, 0.0], [0, 0, 0.01], 30.0, 0.005)
+    f1 = coupling_force([0, 0, 0.0], [0, 0, 0.01], 30.0, 0.005, error_rate=[0, 0, 0.1],
+                        damping=3.0)
+    assert abs(f0[2] - 0.15) < 1e-9 and abs(f1[2] - 0.45) < 1e-9
+    # inside the dead zone: no force, damping included
+    assert coupling_force([0, 0, 0], [0, 0, 0.002], 30.0, 0.005, error_rate=[0, 0, 1.0],
+                          damping=3.0) == [0.0, 0.0, 0.0]

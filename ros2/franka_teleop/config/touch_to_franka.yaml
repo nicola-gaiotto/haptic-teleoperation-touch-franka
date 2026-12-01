@@ -23,12 +23,15 @@ touch_to_franka:
     ff_gain: 0.03                   # Touch N per robot N (10 N on the robot -> 0.3 N)
     ff_deadband: 0.5                # [N] robot side, after removing the value at engage
     ff_filter_alpha: 0.2            # low-pass on each 100 Hz wrench sample
-    max_force: 0.7                  # [N] total force sent to the Touch (~ motor limit)
+    max_force: 1.0                  # [N] total force sent to the Touch (= touch_raw_driver max_force; was 0.7 with the old 600 command cap)
     wrench_timeout: 0.1             # [s]
     pp_enabled: false               # position-position coupling force on the Touch
     pp_stiffness: 50.0              # [N/m] at the stylus
     pp_deadband: 0.005              # [m] tracking error ignored (robot side)
     pp_timeout: 0.05                # [s] max age of /franka/pose (franka_teleop state_rate 100)
+    pp_damping: 0.0                 # [N s/m] at the stylus: + damping * d(error)/dt (0 = off)
+    pp_rate_filter_tau: 0.05        # [s] low-pass of d(error)/dt
+    target_filter_tau: 0.0          # [s] low-pass of the stylus target (0 = off; adds ~tau of lag)
     buttons_enabled: false          # stylus buttons: hold clutch_button to move, press gripper_button to close/open
     clutch_button: 0                # 0 = button 1 (near the tip), 1 = button 2
     gripper_button: 1
