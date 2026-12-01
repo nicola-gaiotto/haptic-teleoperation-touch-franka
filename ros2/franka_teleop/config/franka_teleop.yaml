@@ -53,3 +53,4 @@ franka_teleop:
     admittance_contact_damping: 0.0  # [N s/m] D in contact (0 = same as admittance_damping)
     admittance_contact_force: 2.0  # [N] force beyond the dead band at which D is fully the contact D
     admittance_velocity_comp: [0.0, 0.0, 0.0]  # [N s/m] F_ext - B v before the admittance (lab 2026-12-01: ~[75, 35, 50])
+    admittance_velocity_comp_max: 3.0  # [N] per-axis cap of B v (error saturates like friction)

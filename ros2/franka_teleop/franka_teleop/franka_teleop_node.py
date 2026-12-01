@@ -168,6 +168,9 @@ class FrankaTeleop(Node):
         # likely unmodelled joint friction; the admittance read it as a resisting force, so
         # the robot was slow and the contact damping switched on in free motion.
         self.declare_parameter('admittance_velocity_comp', [0.0, 0.0, 0.0])
+        # The error saturates (friction-like): adm5_1551 at ~0.09 m/s still showed only
+        # 2.4-3.4 N along x, so B * v is capped per axis at this value [N].
+        self.declare_parameter('admittance_velocity_comp_max', 3.0)
         self.declare_parameter('gripper_enabled', False)   # Franka Hand on /franka/gripper
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
@@ -231,6 +234,8 @@ class FrankaTeleop(Node):
         self._contact_latched = False
         self._f_filt = None
         self._adm = Admittance()
+        self._adm_hold = None
+        self._adm_hold_t = 0.0
         self._vel_sent = [0.0, 0.0, 0.0]   # last velocity sent (for max_accel)
         self._quat = None
         self._pose_sent = None
@@ -277,6 +282,22 @@ class FrankaTeleop(Node):
         self._target = [msg.x, msg.y, msg.z]
         self._last_target = time.monotonic()
 
+    def _adm_soft_stop(self, position, fresh_vel):
+        """True while the second-order admittance should keep running after a clutch release
+        (no non-zero keyboard command, x_r still moving faster than 2 mm/s, at most 10 s)."""
+        # touch_to_franka sends one zero Twist on release: that does not stop the soft stop.
+        if fresh_vel and not is_zero(self._vel_cmd):
+            return False
+        if (self._adm.x is None or self._wrench_bias is None
+                or float(self.get_parameter('admittance_mass').value) <= 0.0):
+            return False
+        now = time.monotonic()
+        if self._adm_hold is None:
+            self._adm_hold = list(self._adm.x)
+            self._adm_hold_t = now
+        moving = math.sqrt(sum(v * v for v in self._adm.v)) > 0.002
+        return moving and now - self._adm_hold_t < 10.0
+
     def _admittance2_step(self, target, position, mass, damping):
         """Second-order admittance (limits.Admittance) -> velocity command [m/s]."""
         if self._adm.x is None:
@@ -308,7 +329,8 @@ class FrankaTeleop(Node):
         if len(comp) == 3 and any(c != 0.0 for c in comp):
             try:
                 vel = self._arm.velocity()
-                w = [a - c * v for a, c, v in zip(w, comp, vel)]
+                cap = float(self.get_parameter('admittance_velocity_comp_max').value)
+                w = [a - max(-cap, min(cap, c * v)) for a, c, v in zip(w, comp, vel)]
             except Exception:    # noqa: BLE001 - no velocity: uncompensated estimate
                 pass
         f = [-(a - b) for a, b in zip(w, self._wrench_bias)]
@@ -429,6 +451,7 @@ class FrankaTeleop(Node):
                 damping = float(self.get_parameter('admittance_damping').value)
                 mass = float(self.get_parameter('admittance_mass').value)
                 if mass > 0.0 and self._wrench_bias is not None:
+                    self._adm_hold = None
                     vel = self._admittance2_step(target, position, mass, damping)
                 else:
                     if damping > 0.0:
@@ -442,8 +465,18 @@ class FrankaTeleop(Node):
                         vel = [v + a for v, a in zip(vel, admittance_velocity(
                             self._filtered_env_force(), damping,
                             float(self.get_parameter('admittance_deadband').value)))]
+            elif self._adm_soft_stop(position, fresh_vel):
+                # Clutch released while x_r was moving: let the admittance bring it to rest
+                # at the release point (damped, acceleration and jerk limited) instead of a
+                # velocity step to zero. Lab 2026-12-01 (adm5_1551): releasing the clutch at
+                # 0.04 m/s gave 'joint_velocity_discontinuity' (velocity to ~0 in 0.04 s).
+                vel = self._admittance2_step(
+                    self._adm_hold, position,
+                    float(self.get_parameter('admittance_mass').value),
+                    float(self.get_parameter('admittance_damping').value))
             else:
                 self._adm.x = None   # clutch released: restart x_r from the robot next time
+                self._adm_hold = None
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
             vel = clamp_speed(vel, float(self.get_parameter('max_speed').value))
             vel = apply_workspace(vel, position, self._centre, half)
