@@ -90,6 +90,10 @@ class TouchToFranka(Node):
         # F = pp_stiffness * e + pp_damping * de/dt (Pagliara et al. 2024/2025).
         self.declare_parameter('pp_damping', 0.0)
         self.declare_parameter('pp_rate_filter_tau', 0.05)    # [s] low-pass of de/dt
+        # Low-pass on the target from the stylus [s] (0 = off), 2026-12-01: Omarali et al.
+        # (TAROS 2019) filter the Touch position, Pagliara et al. 2025 use a 2 Hz tremor
+        # filter. Each 0.01 s of time constant adds about 0.01 s of lag.
+        self.declare_parameter('target_filter_tau', 0.0)
         # Stylus buttons (/touch/buttons from touch_raw_driver): hold one as clutch, press the
         # other to toggle the gripper (published on gripper_topic for franka_teleop).
         self.declare_parameter('buttons_enabled', False)
@@ -113,6 +117,7 @@ class TouchToFranka(Node):
         self._ff_force = [0.0, 0.0, 0.0]
         self._err_prev = None
         self._err_rate = [0.0, 0.0, 0.0]
+        self._target_filt = None
 
         self.create_subscription(PoseStamped, '/touch/pose', self._on_touch, 10)
         self.create_subscription(PoseStamped, '/franka/pose', self._on_franka, 10)
@@ -166,6 +171,17 @@ class TouchToFranka(Node):
         if self._map.engaged:
             self._ff_force = self._ff.update(self._wrench[0])
 
+    def _filtered_target(self, target):
+        """First-order low-pass of the target (target_filter_tau), restarted at each engage."""
+        tau = float(self.get_parameter('target_filter_tau').value)
+        if tau <= 0.0 or self._target_filt is None:
+            self._target_filt = list(target)
+        else:
+            dt = 1.0 / float(self.get_parameter('rate').value)
+            k = dt / (tau + dt)
+            self._target_filt = [p + k * (t - p) for p, t in zip(self._target_filt, target)]
+        return self._target_filt
+
     def _error_rate(self, target, robot):
         """Low-pass filtered d(robot - target)/dt [m/s] for the pp damping term."""
         now = time.monotonic()
@@ -216,6 +232,7 @@ class TouchToFranka(Node):
                 self.get_logger().error('Cannot engage: no recent /franka/pose.')
                 return
             self._map.engage(self._touch[0], franka[0])
+            self._target_filt = None
             if bool(self.get_parameter('force_feedback_enabled').value):
                 if not self._fresh(self._wrench, 'wrench_timeout'):
                     self._map.release()
@@ -256,7 +273,7 @@ class TouchToFranka(Node):
         if not self._fresh(self._touch, 'touch_timeout'):
             self._release('no recent /touch/pose')
             return
-        x, y, z = self._map.target(self._touch[0])
+        x, y, z = self._filtered_target(self._map.target(self._touch[0]))
         self._pub_target.publish(Point(x=x, y=y, z=z))
         walls = bool(self.get_parameter('walls_enabled').value)
         ff = bool(self.get_parameter('force_feedback_enabled').value)
