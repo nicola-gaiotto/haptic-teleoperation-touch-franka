@@ -30,8 +30,11 @@
         framerule=0.3pt,rulecolor=\color{gray!60},backgroundcolor=\color{gray!5}}
 
 % ---------------------------------------------------------------- project macros
-\newcommand{\code}[1]{\texttt{#1}}
-\newcommand{\topic}[1]{\texttt{#1}}
+% \code / \topic: typewriter text that may break after an underscore
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\newcommand{\code}[1]{{\let\_\codeus\ttfamily #1}}
+\newcommand{\topic}[1]{{\let\_\codeus\ttfamily #1}}
+\setlength{\emergencystretch}{2em}
 % A statement not (yet) supported by a measurement.
 \newcommand{\hypothesis}[1]{\textit{Hypothesis: #1}}
 % Content still to be produced (new measurement, photo, video): must be empty before submission.
