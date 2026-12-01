@@ -24,21 +24,21 @@ step in October 2026.
   \centering\small
   \caption{Keyboard teleoperation of the Touch: tracking before and after tuning.}
   \label{tab:touch-tracking}
-  \begin{tabular}{@{}lccc@{}}
+  \begin{tabularx}{\linewidth}{@{}Xccc@{}}
     \toprule
-    Configuration & Lag right & Lag left & Within 2\,mm after release \\
+    Configuration & Lag right & Lag left & $\le$2\,mm after release \\
     \midrule
     initial gains ($k_p$ 0.5, gravity gain 0.7) & \SI{0.31}{\second} & \SI{1.17}{\second} & never \\
     + friction and velocity feedforward, $k_p$ 0.8, gravity 0.85 & \SI{0.15}{\second} & \SI{0.08}{\second} & immediately \\
     \bottomrule
-  \end{tabular}
+  \end{tabularx}
 \end{table}
 
 \placeholder{Screenshot of the control panel and of the RViz model of the Touch.}
 
 \section{Franka Research 3}
 \code{franka\_teleop} receives velocity commands and turns each into a short \code{franky}
-\code{CartesianVelocityMotion} that replaces the previous one; when commands stop, no new motion
+\code{Cartesian\-Velocity\-Motion} that replaces the previous one; when commands stop, no new motion
 is started and the robot decelerates to zero. Only the linear velocity is commanded. The node
 starts disabled and has a speed limit, a workspace box around the pose at enable time, a command
 timeout and a recovery service (\cref{ch:safety}).
