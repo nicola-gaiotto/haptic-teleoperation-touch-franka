@@ -1,0 +1,26 @@
+\chapter{Index of the recordings}\label{app:experiments}
+
+All recordings are ROS~2 bags (sqlite3 storage), kept in the project's \code{results/<date>/}
+folder. The figures of \cref{ch:touch-calib,ch:contact,ch:pick} are generated from them with
+\code{report/scripts/make\_figures.py}, which reads the bags without a ROS installation.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Lab recordings used in this report.}
+  \label{tab:recordings}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Date & Bags & Content \\
+    \midrule
+    2026-11-17 & 2 cm/s, 5 cm/s runs & position teleoperation (\cref{ch:position}) \\
+    2026-11-17 & \code{walls\_1619}, \code{ff\_1626} & virtual walls, direct force reflection (\cref{ch:ff}) \\
+    2026-11-19 & \code{contact\_1737} & contact with a rigid cube, dead zone and damping \\
+    2026-11-20 & \code{calib\_1538}, \code{contact2}--\code{contact8} & calibrated gain, contact force limit \\
+    2026-11-24 & \code{lag1}--\code{lag9}, \code{tforce\_1247} & lag, reflexes, coupling, Touch force limit (\cref{ch:latency}) \\
+    2026-11-30 & \code{pick1\_1642} & pick and place (\cref{ch:pick}) \\
+    2026-11-30 & \code{imp1}--\code{imp6a} & \code{libfranka} impedance (\cref{ch:contact}) \\
+    2026-11-30 & \code{adm1\_1754}, \code{adm2\_1800} & first-order admittance \\
+    2026-12-01 & \code{adm4a}--\code{adm8} & second-order admittance, velocity compensation, soft stop \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

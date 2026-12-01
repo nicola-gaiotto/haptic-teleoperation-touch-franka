@@ -1,0 +1,22 @@
+\chapter{Conclusions and future work}\label{ch:conclusions}
+
+A complete bilateral teleoperation chain from a 3D Systems Touch to a Franka Research~3 was built on
+ROS~2. The Touch is driven by a new USB driver that replaces the non-working vendor library on
+Linux; the robot follows the stylus with \SI{0.07}{\second} of lag; the operator can clutch and
+operate the gripper from the stylus buttons and completed pick-and-place tasks; contacts with rigid
+objects are handled by a second-order admittance that keeps the contact force at
+\SIrange{12}{15}{\newton} without oscillation, while the Touch renders the tracking error as force.
+
+Future work:
+\begin{itemize}
+  \item a task-level evaluation (success rate, completion time, contact forces) with and without
+        force feedback;
+  \item a model of the error of the force estimate (pose and velocity), or a wrist force/torque
+        sensor, to allow smaller dead bands and direct force reflection;
+  \item stylus orientation and orientation teleoperation;
+  \item a C++ \SI{1}{\kilo\hertz} loop for the Touch and the motor continuous rating to set the
+        thermal limit;
+  \item a passivity-based analysis of the coupling, e.g.\ following \citet{hokayem2006}.
+\end{itemize}
+
+\placeholder{Update after the last lab sessions (final configuration, new measurements).}
