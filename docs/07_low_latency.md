@@ -34,7 +34,7 @@ All in our own `franka_teleop` parameters, chosen for the first safe tests:
   frame (negative = off).
 - `control_mode: position` (optional): the target pose is sent to franky as an absolute
   `CartesianMotion` instead of the velocity loop. Tried once (lag6) in a near-singular pose,
-  not validated.
+  not validated; removed in Step 9 ([docs/09](09_admittance_contact.md)).
 - `touch_to_franka` position-position coupling (`pp_enabled`): Touch force
   `F = pp_stiffness * (p_robot - p_target)` mapped to the stylus, smooth dead zone
   `pp_deadband` (`mapping.coupling_force`). Needs `state_rate` 100.

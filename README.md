@@ -191,6 +191,9 @@ Parameters: [ros2/touch_raw_driver/config/touch_raw_driver.yaml](ros2/touch_raw_
 | [Franka teleoperation](docs/04_franka_teleoperation.md) | Keyboard teleoperation of the FR3 through franky, safety layer, simulation results |
 | [Touch → Franka](docs/05_touch_to_franka.md) | Position teleoperation of the FR3 with the Touch (clutch), lab PC setup, tracking results |
 | [Force feedback](docs/06_force_feedback.md) | Force mode of the Touch, virtual walls, FR3 external force on the Touch, lab results |
+| [Low latency](docs/07_low_latency.md) | Teleoperation lag from 1.5 s to 0.07 s, position-position coupling, Touch force limits |
+| [Pick and place](docs/08_pick_and_place.md) | Stylus buttons as clutch and gripper toggle, pick and place results |
+| [Admittance](docs/09_admittance_contact.md) | Stable rigid contact with a second-order admittance, approaches tried, lab results |
 | [USB protocol](docs/usb_protocol.md) | Reports, endpoints, encoders and motor commands |
 | [Calibration](docs/calibration.md) | Kinematic, gravity, friction and force (command ↔ newton) calibration |
 | [Safety](docs/safety.md) | Limits, emergency stop, thermal protection |
