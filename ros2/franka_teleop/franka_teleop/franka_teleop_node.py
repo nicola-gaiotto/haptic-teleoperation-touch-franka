@@ -319,7 +319,13 @@ class FrankaTeleop(Node):
                 self.get_logger().error(
                     f'Cannot enable, robot error: {self._error}. Call /franka/recover first.')
                 return
-            self._centre, _ = self._arm.pose()
+            try:
+                self._centre, _ = self._arm.pose()
+            except Exception as exc:  # noqa: BLE001 - e.g. 'Net Exception' after a lost link
+                self.get_logger().error(
+                    f'Cannot enable, no robot state ({exc}). Check Desk (joints unlocked, FCI '
+                    'active, blue light) and the cable, then restart this node.')
+                return
             self._wrench_bias = None
             self._contact_latched = False
             self._f_filt = None

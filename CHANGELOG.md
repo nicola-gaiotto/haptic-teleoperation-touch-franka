@@ -5,6 +5,8 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- franka_teleop: enabling with a lost robot connection logs an error instead of crashing
+  the node (lab 2026-12-07: `RuntimeError: Net Exception` in `_on_enable`).
 - touch_raw_driver: HARD_MAX_DELTA 1000 -> 1600 so the Touch can render more than 1 N in
   contact (latch1_1144: motors 2/3 saturated at 1000 for ~30 % of the contact time). Defaults
   unchanged (max_delta 600, max_force 1.0); rms_limit still caps the average command.
