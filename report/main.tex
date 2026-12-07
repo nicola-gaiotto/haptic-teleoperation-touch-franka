@@ -1,0 +1,83 @@
+% Project report: Bilateral haptic teleoperation 3D Systems Touch -> ROS 2 -> Franka Research 3
+% Build: latexmk -pdf main.tex   (or upload the report/ folder to Overleaf, compiler pdfLaTeX)
+\documentclass[11pt,a4paper,oneside]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{siunitx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{tcolorbox}
+\usepackage[round,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+\graphicspath{{figures/}}
+\sisetup{range-phrase=--,range-units=single,per-mode=symbol}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+        framerule=0.3pt,rulecolor=\color{gray!60},backgroundcolor=\color{gray!5}}
+
+% ---------------------------------------------------------------- project macros
+% \code / \topic: typewriter text that may break after an underscore
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\newcommand{\code}[1]{{\let\_\codeus\ttfamily #1}}
+\newcommand{\topic}[1]{{\let\_\codeus\ttfamily #1}}
+\setlength{\emergencystretch}{2em}
+% A statement not (yet) supported by a measurement.
+\newcommand{\hypothesis}[1]{\textit{Hypothesis: #1}}
+% Content still to be produced (new measurement, photo, video): must be empty before submission.
+\newtcolorbox{placeholderbox}{colback=orange!8,colframe=orange!70!black,boxrule=0.5pt,
+  arc=1pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+\newcommand{\placeholder}[1]{\begin{placeholderbox}\textbf{TO DO:} #1\end{placeholderbox}}
+
+\newcommand{\Fext}{F_{\mathrm{ext}}}
+
+\begin{document}
+
+\input{chapters/00_titlepage}
+
+\pagenumbering{roman}
+\input{chapters/00_abstract}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01_introduction}
+\input{chapters/02_background}
+\input{chapters/03_system}
+\input{chapters/04_touch_driver}
+\input{chapters/05_touch_calibration}
+\input{chapters/06_keyboard}
+\input{chapters/07_position_teleop}
+\input{chapters/08_latency}
+\input{chapters/09_force_feedback}
+\input{chapters/10_compliant_contact}
+\input{chapters/11_pick_and_place}
+\input{chapters/12_safety}
+\input{chapters/13_discussion}
+\input{chapters/14_conclusions}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{chapters/A_how_to_run}
+\input{chapters/B_parameters}
+\input{chapters/C_experiments}
+\input{chapters/D_work_log}
+
+\end{document}

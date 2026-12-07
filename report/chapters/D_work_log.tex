@@ -1,0 +1,29 @@
+\chapter{Work log}\label{app:log}
+
+\begin{small}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+  \toprule
+  Date & Work done & Outcome \\
+  \midrule
+  Sept.\ 2026 & Setup of Ubuntu, ROS~2 and vendor software; Deliverable 1 with timer fix & Pose on \topic{/phantom/pose} at about \SI{1000}{\hertz} \\
+  $\sim$2026-10-05 & USB capture, clean reinstall, direct USB motor test, \code{touch\_raw\_driver} & Zero-current problem proved; motors driven over USB \\
+  $\sim$2026-10-06 & Kinematic calibration with the vendor library read-only & Exact model; Cartesian targets \\
+  $\sim$2026-10-07 & Gravity calibration (three iterations) & Partial compensation; motor limits found \\
+  $\sim$2026-10-08 & GitHub repository created & Version 0.2.0 \\
+  $\sim$2026-10-09 & Meeting with the supervisor & Deliverable 2 approved \\
+  $\sim$2026-10-10 & Keyboard teleoperation of the Touch & Continuous motion; drift fixed \\
+  $\sim$2026-10-12 & Friction identification, feedforward, RViz model, control panel & Lag from up to \SI{1.2}{\second} to about \SI{0.1}{\second} \\
+  late Oct.\ 2026 & Tutor feedback on keyboard teleoperation and GUI & Milestone closed (v0.3.0) \\
+  2026-11-01 & \code{franka\_teleop} in \code{franky-sim} & Directions correct in simulation \\
+  2026-11-02 & First tests on the real FR3 & Base axes measured; keyboard teleoperation works (PR \#1) \\
+  2026-11-10 & Touch driver on the lab PC & \topic{/touch/pose} at \SI{100}{\hertz} \\
+  2026-11-17 & Touch $\rightarrow$ FR3 position teleoperation; force mode and walls & Lag \SI{0.33}{\second} at \SI{5}{\centi\metre\per\second} (PR \#3) \\
+  2026-11-19 & Force reflection with dead zone and damping & Rigid cube contact felt, no oscillation (PR \#4) \\
+  2026-11-20 & Force calibration; contact force limit, back-off, hysteresis & $k_F = 6780$; contacts 9--\SI{11.7}{\newton} (PR \#5--\#8) \\
+  2026-11-24 & Demo; lag reduction; coupling; Touch peak limit 1000 & Lag \SI{0.07}{\second} (PR \#9) \\
+  2026-11-30 & Buttons, gripper, pick and place; \code{libfranka} impedance; first-order admittance & 4 pick-and-place cycles (PR \#10); impedance without effect; admittance contact \SI{10}{\newton} \\
+  2026-12-01 & Second-order admittance, velocity compensation, soft stop & Contact 12--\SI{15}{\newton}, no reflex in adm6/adm8 (PR \#11) \\
+  2026-12-01 & Report moved to \LaTeX & This document \\
+  \bottomrule
+\end{tabularx}
+\end{small}

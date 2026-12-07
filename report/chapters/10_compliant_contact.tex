@@ -1,0 +1,201 @@
+\chapter{Compliant contact with rigid objects}\label{ch:contact}
+
+With the low-lag configuration (\cref{ch:latency}) the contact force limit of
+\cref{sec:contact-limit} no longer kept rigid contacts under control. With position--position
+coupling (\SI{80}{\newton\per\metre}) and the limit at \SI{10}{\newton}, the force on a bin
+oscillated between about 10 and \SI{22}{\newton} (maximum \SI{28}{\newton}, \code{lag9}).
+\hypothesis{on/off cycle of the limit: above it the robot stops and backs off, below the
+hysteresis it moves in again at $k_p\times$error (about \SI{7}{\centi\metre\per\second}), and on a
+rigid object 1--\SI{2}{\milli\metre} are enough for \SI{20}{\newton}.}
+Following the professor's suggestion and the literature (\cref{ch:background}), the robot was made
+compliant. All tests in this chapter used the bin as rigid object and the stylus held below the
+contact, i.e.\ the operator kept pushing.
+
+\section{Internal Cartesian impedance of libfranka}
+\code{franky} lets the user select the \code{libfranka} Cartesian impedance controller and set its
+stiffness, also while Cartesian velocity motions are commanded. Four ways of using it were tested on
+2026-11-30 (\cref{tab:impedance}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Attempts with the impedance of \code{libfranka} (2026-11-30).}
+  \label{tab:impedance}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    Bag & Method & Result \\
+    \midrule
+    imp1 & \code{franky} \code{ExponentialImpedanceMotion} (\SI{300}{\newton\per\metre}), new target at \SI{50}{\hertz} &
+      holds (hand push \SI{1.7}{\centi\metre} $\rightarrow$ \SI{6.6}{\newton}); reflex
+      \code{controller\_torque\_discontinuity} after \SI{1.8}{\second} of free motion \\
+    imp2 & velocity loop + Cartesian impedance \SI{500}{\newton\per\metre} &
+      no reflex in \SI{147}{\second}; bin contact 15--\SI{30}{\newton}, peaks \SI{35}{\newton} \\
+    imp3 & position motions + Cartesian impedance &
+      error \code{Motion finished commanded, but the robot is still moving} \\
+    imp4 & velocity loop, target within \SI{2}{\centi\metre}, $K$ \SI{500}{\newton\per\metre} &
+      contact 33--\SI{36}{\newton} $\rightarrow$ collision reflex \\
+    imp5 & as imp4, \SI{5}{\centi\metre\per\second}, target within \SI{1}{\centi\metre} &
+      contact 9--\SI{11}{\newton} with peaks of \SI{25}{\newton} \\
+    imp6a & as imp5, $K = \SI{200}{\newton\per\metre}$ &
+      hand push 17--\SI{18}{\newton} for \SI{1.4}{\milli\metre} ($\approx\SI{12000}{\newton\per\metre}$);
+      contact \SI{10}{\newton} as with $K = 500$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In imp6a the desired and commanded poses (\code{O\_T\_EE\_d}, \code{O\_T\_EE\_c}) were identical and
+the operator felt the robot ``very rigid''. The stiffness setting had no visible effect, so this
+route was abandoned. \hypothesis{with Cartesian motion generators the joint-level controller keeps
+the robot on the commanded trajectory, so the Cartesian stiffness is not what the environment
+sees.} The source of \code{franky} 1.1.1 was checked: the controller mode and the stiffness are
+passed to \code{libfranka} as documented, so the cause is not a missing call in our code.
+
+\section{Admittance in velocity mode}
+The compliance was moved to our side. Instead of tracking the target $p^\ast$ directly, the robot
+tracks a reference $x_r$ that yields to the environment force $f$ (force of the environment on the
+robot, $f = -(\Fext - F_{\mathrm{ext},0})$ minus a dead band):
+
+\paragraph{First order} (2026-11-30): the velocity of \cref{eq:pos-loop} is augmented by
+$(|f| - d)/D$ along $f$, which gives a virtual stiffness $K = D\,k_p$; keeping the target within
+$\Delta$ of the robot bounds the steady contact force to about $D k_p\Delta + d$.
+
+\paragraph{Second order} (2026-12-01, after \citet{pagliara2024,pagliara2025}):
+\begin{equation}
+  M\ddot x_r + D(f)\,\dot x_r + K\,(x_r - p^\ast) = f,\qquad
+  v = \dot x_r + k_c\,(x_r - x),\label{eq:admittance}
+\end{equation}
+integrated with implicit Euler at the \SI{50}{\hertz} loop rate, with acceleration and jerk limits on
+$x_r$ \citep{omarali2019} and the target kept within $\Delta$ of $x_r$, so that the steady contact
+force is bounded by about $K\Delta + d$. The damping is variable: $D$ in free motion, rising to
+$D_c$ in contact as $|f|-d$ grows to $f_c$, to obtain the ``modest compliance and high damping
+along the normal'' of \citet{pagliara2025}. The parameters were chosen with an offline simulation
+using a bin stiffness of about \SI{3000}{\newton\per\metre}, fitted on adm1 (steady contact
+\SI{11}{\newton} predicted, no oscillation up to \SI{6000}{\newton\per\metre}).
+
+\paragraph{Compensation of the force estimate.}
+In free motion (adm4c, adm4d) the error of the estimate grew along the velocity
+(\cref{fig:velocity-bias}), with slopes of about $B = [75, 35, 50]$\,\si{\newton\second\per\metre}
+(correlation 0.7--0.8) and saturating at about \SI{3}{\newton}, like a friction. The admittance read
+it as a resisting force: the robot was slow and moved in small jumps, which the operator described
+as ``scratching''. The force used by the admittance is therefore
+$f - \mathrm{sat}_{3\,\mathrm{N}}(B\,v)$ per axis. Re-estimating the bias at every engage was also
+tried and made it worse.
+\hypothesis{the velocity-dependent error is unmodelled joint friction in the torque-based estimate.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{velocity_bias.pdf}
+  \caption{Force estimate in free motion against the robot velocity (2026-12-01, adm4d; clutch
+    held, $|f| < \SI{8}{\newton}$). Dashed: the compensation $-Bv$ before the \SI{3}{\newton} cap.}
+  \label{fig:velocity-bias}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{free_motion_compensation.pdf}
+  \caption{Norm of the force estimate in free motion (adm6; clutch held, speed above
+    \SI{0.02}{\metre\per\second}, away from the bin) before and after the capped $-Bv$
+    compensation. Samples above the \SI{5}{\newton} dead band drop from \SI{5.7}{\percent} to
+    \SI{0.7}{\percent}.}
+  \label{fig:free-comp}
+\end{figure}
+
+\paragraph{Soft stop.}
+Releasing the clutch used to send a zero velocity. In adm5 this caused a
+\code{joint\_velocity\_discontinuity} reflex exactly at a release while moving at
+\SI{0.04}{\metre\per\second} (velocity to zero in \SI{0.04}{\second}). Now the admittance keeps
+running after a release and brings $x_r$ to rest. With the spring to the release point (adm7) fast
+releases overshot by 4--\SI{6}{\milli\metre} and came back by 3--\SI{6}{\milli\metre}, a ``bounce''
+the operator felt; with damping only (adm8) the robot glides 4--\SI{9.5}{\milli\metre} and stops
+(\cref{fig:soft-stop}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{soft_stop.pdf}
+  \caption{Displacement of the robot along its direction of motion after each clutch release faster
+    than \SI{0.06}{\metre\per\second} (2026-12-01). Left: soft stop with a spring to the release
+    point (bounce). Right: damping only.}
+  \label{fig:soft-stop}
+\end{figure}
+
+\section{Results}
+\Cref{tab:admittance} summarises the admittance tests and \cref{fig:contact-comparison} compares
+the contact forces with the earlier approaches. The workspace box was off in adm4c--adm8.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Admittance tests on the real FR3 (bin contact, stylus held below the contact).}
+  \label{tab:admittance}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    Bag & Settings & Result \\
+    \midrule
+    adm1 & 1st order, $D$ 100, $k_p$ 8, $\Delta$ \SI{1}{\centi\metre}, $d$ \SI{2}{\newton}, \SI{5}{\centi\metre\per\second} &
+      hand push: robot yields 7--\SI{10}{\milli\metre}, $\approx\SI{820}{\newton\per\metre}$ (predicted 800);
+      contact steady 9.9--\SI{10.0}{\newton}, max \SI{10.2}{\newton}, stylus up to \SI{5.6}{\centi\metre} below; no reflex \\
+    adm2 & 1st order, $D$ 50, $\Delta$ \SI{2}{\centi\metre}, $d$ \SI{3}{\newton}, up to \SI{0.1}{\metre\per\second} &
+      reflex \code{joint\_velocity\_discontinuity} while braking; estimate spikes of 5--\SI{7.5}{\newton} during braking moved the reference velocity $0.07\rightarrow0.02\rightarrow0.06\rightarrow0$\,m/s in \SI{0.1}{\second} \\
+    adm4a & 2nd order, $M$ 3, $D$ 50$\rightarrow$300, $K$ 400, $\Delta$ \SI{2}{\centi\metre}, $d$ \SI{3}{\newton}, \SI{5}{\centi\metre\per\second} &
+      hand push \SI{1.8}{\centi\metre} $\rightarrow$ 10--\SI{11.5}{\newton}, \SI{3.4}{\centi\metre} $\rightarrow$ 15--\SI{16}{\newton}, springs back;
+      contact steady 10.4--\SI{11.0}{\newton}, max \SI{12.0}{\newton} (simulation: 11); no reflex \\
+    adm5 & + velocity compensation, $d$ \SI{5}{\newton}, \SI{0.15}{\metre\per\second} &
+      free motion smooth up to \SI{0.128}{\metre\per\second}; reflex at a clutch release while moving \\
+    adm6 & + soft stop (with spring) &
+      \SI{111}{\second} without reflex; contact steady 12.2--\SI{12.6}{\newton}, max \SI{14.7}{\newton}
+      (bound $K\Delta + d = \SI{13}{\newton}$); hand push $\approx\SI{400}{\newton\per\metre}$; Touch force up to \SI{1.0}{\newton} \\
+    adm7 & adm6 + coupling \SI{80}{\newton\per\metre}, dead zone \SI{1}{\centi\metre} &
+      contact 11.3--\SI{12.8}{\newton}; bounce of 3--\SI{6}{\milli\metre} on releases above \SI{0.08}{\metre\per\second} \\
+    adm8 & soft stop without spring &
+      \SI{92}{\second} without reflex; 20 releases up to \SI{0.125}{\metre\per\second}: glide 4--\SI{9.5}{\milli\metre}, no return \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{contact_comparison.pdf}
+  \caption{Vertical force of the environment on the robot (estimate, bias of the first second
+    removed) in four recordings with bin contacts. imp4 ends in a collision reflex; adm1 and adm6
+    stay flat in contact. Positive peaks are contacts; negative values are hand pushes.}
+  \label{fig:contact-comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{adm6_overview.pdf}
+  \caption{adm6 (2026-12-01): robot height and target from the stylus (top), vertical environment
+    force (middle) and force rendered on the stylus (bottom). Two bin contacts at 70--85\,s, hand
+    pushes at 95--100\,s. Shaded: clutch held.}
+  \label{fig:adm6}
+\end{figure}
+
+In adm6 the free motion reached \SI{0.129}{\metre\per\second} with acceleration p95
+\SI{0.30}{\metre\per\second\squared}. In free motion the norm of the force estimate had a median of
+\SI{3.2}{\newton} before and \SI{2.0}{\newton} after the velocity compensation
+(\cref{fig:free-comp}); the stylus force p95 was \SI{0.71}{\newton}. The robot followed the
+stylus with a distance of \SI{12}{\milli\metre} median and \SI{20}{\milli\metre} p95
+(\cref{fig:tracking-free}). Pushing the end effector down by hand (\cref{fig:hand-push}) the robot
+yields as a spring of about \SI{400}{\newton\per\metre} beyond the \SI{5}{\newton} dead band, with a
+loading/unloading loop due to the admittance damping, and returns when released.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{tracking_free_motion.pdf}
+  \caption{Free-motion tracking in adm6 (18--48\,s): robot position and target from the stylus
+    (dashed), and their distance while the clutch is held (shaded).}
+  \label{fig:tracking-free}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{hand_push.pdf}
+  \caption{Two hand pushes on the end effector in adm6: vertical force against displacement.
+    Dashed: steady-state model $d + K\,|\Delta z|$ with $d = \SI{5}{\newton}$,
+    $K = \SI{400}{\newton\per\metre}$.}
+  \label{fig:hand-push}
+\end{figure} The
+operator found the free motion clearly improved and the contact ``good''. One
+\code{joint\_velocity\_discontinuity} reflex occurred between two recordings on 2026-12-01; its
+cause is unknown because nothing was recorded.
+
+\placeholder{Video of a bin contact and of a pick-and-place cycle with the final configuration
+(link or QR code).}
