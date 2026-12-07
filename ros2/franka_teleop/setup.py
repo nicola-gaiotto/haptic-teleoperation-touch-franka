@@ -27,7 +27,6 @@ setup(
         'console_scripts': [
             'franka_teleop = franka_teleop.franka_teleop_node:main',
             'touch_to_franka = franka_teleop.touch_to_franka_node:main',
-            'franka_impedance = franka_teleop.franka_impedance_node:main',
         ],
     },
 )

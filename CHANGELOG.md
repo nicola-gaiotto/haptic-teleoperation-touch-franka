@@ -5,10 +5,6 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
-- franka_teleop: new node `franka_impedance` (untested): FR3 Cartesian impedance through
-  panda-py (C++ 1 kHz torque controller), reference streamed at 100 Hz with bounded speed and
-  acceleration (`limits.TargetShaper`) and a force bound stiffness x max_offset.
-
 - Removed approaches that did not work in the lab (still in the git history; results in
   docs/09): `control_mode` position and impedance (franky pose and impedance motions),
   `cartesian_impedance` (libfranka internal Cartesian impedance), the first-order admittance,

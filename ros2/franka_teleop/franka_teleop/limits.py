@@ -202,31 +202,3 @@ def _clip_norm(vec, limit):
     if n <= limit or n == 0.0:
         return list(vec)
     return [v * limit / n for v in vec]
-
-
-class TargetShaper:
-    """Smooth reference for a torque-level (impedance) controller.
-
-    The stylus target arrives at 30-100 Hz and can jump (clutch engage, packet loss). A
-    Cartesian impedance controller turns every jump of its target into a torque step, which
-    libfranka can stop with a discontinuity reflex (lab 2026-11-30, imp1). The reference r
-    follows the target with a proportional law v = gain (target - r), speed limited to
-    max_speed [m/s] and acceleration limited to max_accel [m/s^2]: it moves continuously,
-    with bounded velocity and acceleration, whatever the input does.
-    """
-
-    def __init__(self):
-        self.r = None
-        self.v = [0.0, 0.0, 0.0]
-
-    def reset(self, position):
-        self.r = list(position)
-        self.v = [0.0, 0.0, 0.0]
-
-    def step(self, target, gain, max_speed, max_accel, dt):
-        if self.r is None:
-            self.reset(target)
-        desired = clamp_speed([gain * (t - r) for t, r in zip(target, self.r)], max_speed)
-        self.v = ramp_velocity(self.v, desired, max_accel, dt)
-        self.r = [r + v * dt for r, v in zip(self.r, self.v)]
-        return list(self.r)
