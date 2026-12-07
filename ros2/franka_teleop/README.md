@@ -88,3 +88,23 @@ ros2 topic pub --once -w 1 /touch_to_franka/clutch std_msgs/msg/Bool "{data: tru
 # release the clutch:
 ros2 topic pub --once -w 1 /touch_to_franka/clutch std_msgs/msg/Bool "{data: false}"
 ```
+
+## Cartesian impedance (node `franka_impedance`, panda-py) — untested
+
+Alternative to `franka_teleop`: the FR3 runs panda-py's `CartesianImpedance` controller (C++,
+1 kHz, torque level); this node only streams the reference at `rate` (default 100 Hz), shaped
+with bounded speed and acceleration (`limits.TargetShaper`) and kept within `max_offset` of the
+robot, so the spring force is at most `stiffness x max_offset`. No force estimate is used for
+control. Same topics as `franka_teleop`, so `touch_to_franka` runs unchanged.
+
+Install panda-py in a separate environment (do not change the franky one). Pick the archive of
+the panda-py v1.1.1 release that matches the robot's system version (Desk > Settings > System),
+e.g. FR3 system >= 5.7.2 -> `panda_py_1.1.1_libfranka_0.17.0.zip`, and install the cp310 wheel:
+
+```bash
+conda create -n pandapy_env python=3.10 && conda activate pandapy_env
+pip install panda_python-*cp310*.whl
+python -m franka_teleop.franka_impedance_node --ros-args -p robot_ip:=172.16.0.2
+```
+
+Only one program can control the robot: stop `franka_teleop` first.

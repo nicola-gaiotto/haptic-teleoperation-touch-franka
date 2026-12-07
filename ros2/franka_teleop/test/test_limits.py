@@ -148,3 +148,17 @@ def test_admittance_without_spring_stops_without_coming_back():
         xs.append(adm.x[0])
     assert all(b >= a - 1e-12 for a, b in zip(xs, xs[1:]))
     assert abs(adm.v[0]) < 1e-3
+
+
+def test_target_shaper_bounds_speed_and_acceleration():
+    from franka_teleop.limits import TargetShaper
+    s = TargetShaper()
+    s.reset([0.0, 0.0, 0.0])
+    dt, prev_v, xs = 0.01, [0.0, 0.0, 0.0], []
+    for _ in range(300):                        # 10 cm step of the target
+        s.step([0.10, 0.0, 0.0], 15.0, 0.2, 2.0, dt)
+        assert abs(s.v[0]) <= 0.2 + 1e-12
+        assert abs(s.v[0] - prev_v[0]) <= 2.0 * dt + 1e-12
+        prev_v = list(s.v)
+        xs.append(s.r[0])
+    assert abs(xs[-1] - 0.10) < 1e-3
