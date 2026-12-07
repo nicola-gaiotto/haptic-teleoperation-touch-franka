@@ -5,6 +5,9 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- touch_to_franka: releases the clutch when franka_teleop reports an error or goes from
+  enabled to disabled (lab 2026-12-07, cube1_1205: after a Cartesian reflex the latched
+  clutch kept the free stylus on its spring to a stopped robot and it oscillated at ~2.5 Hz).
 - franka_teleop: enabling with a lost robot connection logs an error instead of crashing
   the node (lab 2026-12-07: `RuntimeError: Net Exception` in `_on_enable`).
 - touch_raw_driver: HARD_MAX_DELTA 1000 -> 1600 so the Touch can render more than 1 N in
