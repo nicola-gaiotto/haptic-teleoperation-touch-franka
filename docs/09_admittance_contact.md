@@ -69,8 +69,10 @@ and came back by 3–6 mm (adm7_1607).
 
 Position-position coupling with damping, as the master force of Pagliara et al. 2025
 (arXiv 2503.21288): `F = K_h e + D_h ė` outside a dead band, `e` = robot − stylus target,
-`ė` low-pass filtered (τ 0.05 s), saturated at `max_force` 1.0 N. Lab values: `pp_stiffness`
-60–80 N/m, `pp_deadband` 5–10 mm, `pp_damping` 1.0 N·s/m.
+`ė` low-pass filtered, saturated at `max_force` 1.0 N. Defaults since 2026-12-07 (bil3):
+`rate` 100 Hz, `pp_stiffness` 100 N/m, `pp_deadband` 3 mm, `pp_damping` 1.5 N·s/m,
+`pp_rate_filter_tau` 0.02 s. On 2026-12-01 the lab values were 60–80 N/m, 5–10 mm, 1.0 N·s/m
+at 50 Hz with τ 0.05 s.
 
 ## Lab results (2026-12-01, FR3, box off)
 
@@ -86,6 +88,22 @@ Config: as above, `dynamics_factor` 0.15, `rate` 50 Hz, `contact_force_limit` 15
 
 Comparison with the earlier approaches on the same bin: 15–36 N with reflexes (internal
 impedance), 10–22 N oscillating (contact limit only).
+
+## Bilateral test: robot pushed by hand (2026-12-07, FR3, box off)
+
+Robot side as in adm6. Clutch engaged from a terminal (`/touch_to_franka/clutch` true), stylus
+left free in the air, robot pushed by hand.
+
+| Bag | Touch settings | Result (measured) |
+|---|---|---|
+| bil1_1115 | 50 Hz, 80 N/m, 5 mm, D 1.0, τ 0.05 s | stylus target follows 82–97 % of the push; robot springs back 6–41 mm on release |
+| bil2_1120 | 50 Hz, 150 N/m, 3 mm, D 1.5, τ 0.05 s | stylus jerky and trembling: force step p95 0.138 N per update, stylus speed 3–8 Hz rms 17 mm/s (peak ≈ 5 Hz) |
+| bil3_1130 | 100 Hz, 100 N/m, 3 mm, D 1.5, τ 0.02 s | force step p95 0.056 N, stylus speed 3–8 Hz rms 5 mm/s; stylus follows 92–97 %; robot springs back 2–9 mm in 4 of 6 pushes |
+
+The spring-back is the admittance pulling the robot to the stylus target: the stylus is the
+master, so the remaining robot–stylus gap closes from the robot side. Hypothesis for the bil2
+tremble (not measured directly): the free stylus on the stiffer spring is underdamped, and the
+damping term, computed from 50 Hz samples and filtered with τ 0.05 s, comes too late at 5 Hz.
 
 **Open points:**
 

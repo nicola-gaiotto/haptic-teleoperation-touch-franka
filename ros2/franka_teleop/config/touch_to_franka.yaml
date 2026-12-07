@@ -4,7 +4,7 @@ touch_to_franka:
   ros__parameters:
     scale: 1.0                      # robot displacement / stylus displacement (start with 1)
     yaw_deg: 0.0                    # touch_base already has the lab base orientation (2026-11-02)
-    rate: 50.0                      # [Hz] target publishing rate while engaged
+    rate: 100.0                     # [Hz] target and Touch force rate while engaged (= /franka/pose rate; 50 Hz gave a jerky stylus, bil2 2026-12-07)
     touch_timeout: 0.1              # [s] no /touch/pose for this long -> clutch released
     franka_timeout: 0.5             # [s] /franka/pose must be this recent to engage
     clutch_topic: "/touch_to_franka/clutch"
@@ -26,11 +26,11 @@ touch_to_franka:
     max_force: 1.0                  # [N] total force sent to the Touch (= touch_raw_driver max_force; was 0.7 with the old 600 command cap)
     wrench_timeout: 0.1             # [s]
     pp_enabled: false               # position-position coupling force on the Touch
-    pp_stiffness: 50.0              # [N/m] at the stylus
-    pp_deadband: 0.005              # [m] tracking error ignored (robot side)
+    pp_stiffness: 100.0             # [N/m] at the stylus (lab 2026-12-07, bil3)
+    pp_deadband: 0.003              # [m] tracking error ignored (robot side)
     pp_timeout: 0.05                # [s] max age of /franka/pose (franka_teleop state_rate 100)
-    pp_damping: 0.0                 # [N s/m] at the stylus: + damping * d(error)/dt (0 = off)
-    pp_rate_filter_tau: 0.05        # [s] low-pass of d(error)/dt
+    pp_damping: 1.5                 # [N s/m] at the stylus: + damping * d(error)/dt (0 = off)
+    pp_rate_filter_tau: 0.02        # [s] low-pass of d(error)/dt (0.05 s was too slow against the ~5 Hz stylus tremble)
     target_filter_tau: 0.0          # [s] low-pass of the stylus target (0 = off; adds ~tau of lag)
     buttons_enabled: false          # stylus buttons: hold clutch_button to move, press gripper_button to close/open
     clutch_button: 0                # 0 = button 1 (near the tip), 1 = button 2
