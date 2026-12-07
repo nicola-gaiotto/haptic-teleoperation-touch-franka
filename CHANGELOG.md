@@ -5,6 +5,11 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- franka_teleop: `admittance_velocity_ff` (0-1, default 0): velocity feed-forward in the
+  admittance, the free-motion damping acts on (v - v_target). Removes the D/K lag (0.125 s)
+  and the K x max_offset / D speed cap (0.16 m/s). Offline sim (1 Hz, 5 cm sinusoid):
+  delay 240 -> 80 ms with max_speed 0.5 and dynamics_factor 0.25; raising only the speed
+  limits changes nothing without it.
 - touch_to_franka: releases the clutch when franka_teleop reports an error or goes from
   enabled to disabled (lab 2026-12-07, cube1_1205: after a Cartesian reflex the latched
   clutch kept the free stylus on its spring to a stopped robot and it oscillated at ~2.5 Hz).
