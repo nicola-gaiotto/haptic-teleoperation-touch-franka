@@ -99,6 +99,9 @@ class TouchToFranka(Node):
         self.declare_parameter('buttons_enabled', False)
         self.declare_parameter('clutch_button', 0)            # 0 = button 1, near the tip
         self.declare_parameter('gripper_button', 1)
+        # Double click on the clutch button latches the clutch until the next press [s]
+        # (0 = off). For the bilateral demo: stylus left free, robot pushed by hand.
+        self.declare_parameter('clutch_double_click', 0.3)
         self.declare_parameter('gripper_topic', '/franka/gripper')
 
         self._map = ClutchMapping(float(self.get_parameter('scale').value),
@@ -132,13 +135,16 @@ class TouchToFranka(Node):
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
         self._buttons = None
         if bool(self.get_parameter('buttons_enabled').value):
-            self._buttons = StylusButtons(int(self.get_parameter('clutch_button').value),
-                                          int(self.get_parameter('gripper_button').value))
+            self._buttons = StylusButtons(
+                int(self.get_parameter('clutch_button').value),
+                int(self.get_parameter('gripper_button').value),
+                float(self.get_parameter('clutch_double_click').value))
             self._pub_gripper = self.create_publisher(
                 Bool, str(self.get_parameter('gripper_topic').value), 10)
             self.create_subscription(Joy, '/touch/buttons', self._on_buttons, 10)
             self.get_logger().info(
                 f'Stylus buttons: hold button {self._buttons.clutch_index + 1} to move the robot, '
+                f'double-click it to keep the clutch engaged until the next press, '
                 f'press button {self._buttons.gripper_index + 1} to close/open the gripper.')
         self.create_timer(1.0 / float(self.get_parameter('rate').value), self._on_timer)
         self.create_timer(0.2, self._publish_status)
@@ -249,15 +255,22 @@ class TouchToFranka(Node):
             self._release('clutch released')
 
     def _on_buttons(self, msg):
-        clutch, grip = self._buttons.update(list(msg.buttons))
+        clutch, grip = self._buttons.update(list(msg.buttons), time.monotonic())
         if clutch is not None:
             self._on_clutch(Bool(data=clutch))
+            if clutch and not self._map.engaged:
+                self._buttons.unlatch()            # engage refused: no latch either
+            elif clutch and self._buttons.latched:
+                self.get_logger().info('Clutch LATCHED: stays engaged with the stylus free. '
+                                       'Press the clutch button again to release.')
         if grip is not None:
             self._pub_gripper.publish(Bool(data=grip))
             self.get_logger().info('Gripper: ' + ('CLOSE' if grip else 'OPEN'))
 
     def _release(self, reason):
         self._map.release()
+        if self._buttons is not None:
+            self._buttons.unlatch()
         self._ff.reset()
         self._ff_force = [0.0, 0.0, 0.0]
         if (bool(self.get_parameter('walls_enabled').value) or

@@ -92,7 +92,8 @@ impedance), 10–22 N oscillating (contact limit only).
 ## Bilateral test: robot pushed by hand (2026-12-07, FR3, box off)
 
 Robot side as in adm6. Clutch engaged from a terminal (`/touch_to_franka/clutch` true), stylus
-left free in the air, robot pushed by hand.
+left free in the air, robot pushed by hand. Since then a double click on stylus button 1 latches the
+clutch in the same way (next press releases).
 
 | Bag | Touch settings | Result (measured) |
 |---|---|---|

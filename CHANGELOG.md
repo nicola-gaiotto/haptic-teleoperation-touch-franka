@@ -5,6 +5,10 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- touch_to_franka: double click on stylus button 1 latches the clutch (`clutch_double_click`
+  0.3 s, 0 = off): the robot stays coupled with the stylus left free, so pushing the robot by
+  hand moves the stylus without any terminal command. The next press releases. Only a short
+  first click (<= 0.3 s) counts, so a quick re-grab after a long hold never latches.
 - touch_to_franka: new defaults from the bilateral test of 2026-12-07 (robot pushed by hand,
   stylus follows): `rate` 100 Hz (Touch force updated at the /franka/pose rate),
   `pp_stiffness` 100 N/m, `pp_deadband` 3 mm, `pp_damping` 1.5 N s/m, `pp_rate_filter_tau`
