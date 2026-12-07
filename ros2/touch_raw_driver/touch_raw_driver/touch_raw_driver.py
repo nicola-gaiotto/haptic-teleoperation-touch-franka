@@ -59,7 +59,7 @@ Safety:
   - starts DISABLED (zero current);
   - on enable, the target is set to the current position (no jump);
   - the reference moves towards the target at a limited speed (max_ref_speed);
-  - the command is saturated at max_delta (hard limit 1000; the DAC range is +-2047);
+  - the command is saturated at max_delta (hard limit 1600; the DAC range is +-2047);
   - thermal protection: if the RMS command of a motor over the last rms_time_constant
     seconds exceeds rms_limit, that motor is capped at 90 % of rms_limit until its RMS
     falls below 85 % (hysteresis, no drop-and-recover cycles);
@@ -94,7 +94,10 @@ ZERO = 0x0800
 FLAGS = 0x03
 # Raised from 600 on 2026-11-24 (professor: Touch force too weak; 600 ~ 0.7 N). The thermal
 # protection (rms_limit) still limits the average command; use max_delta to choose the peak.
-HARD_MAX_DELTA = 1000
+# Raised to 1600 on 2026-12-07: in contact (latch1_1144) motors 2 and 3 sat at 1000 for ~30 %
+# of the time with only 1 N rendered (gravity compensation uses ~300 of motor 3). 1600 is
+# 78 % of the DAC range; the official Touch peak force is 3.3 N, continuous 0.88 N.
+HARD_MAX_DELTA = 1600
 HARD_MAX_FORCE = 3.0          # [N] absolute limit of the rendered force
 MOTOR_SIGN = (-1, -1, +1)
 

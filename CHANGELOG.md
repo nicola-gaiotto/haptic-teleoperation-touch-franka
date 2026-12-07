@@ -5,6 +5,19 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- franka_teleop: `admittance_velocity_ff` (0-1, default 0): velocity feed-forward in the
+  admittance, the free-motion damping acts on (v - v_target). Removes the D/K lag (0.125 s)
+  and the K x max_offset / D speed cap (0.16 m/s). Offline sim (1 Hz, 5 cm sinusoid):
+  delay 240 -> 80 ms with max_speed 0.5 and dynamics_factor 0.25; raising only the speed
+  limits changes nothing without it.
+- touch_to_franka: releases the clutch when franka_teleop reports an error or goes from
+  enabled to disabled (lab 2026-12-07, cube1_1205: after a Cartesian reflex the latched
+  clutch kept the free stylus on its spring to a stopped robot and it oscillated at ~2.5 Hz).
+- franka_teleop: enabling with a lost robot connection logs an error instead of crashing
+  the node (lab 2026-12-07: `RuntimeError: Net Exception` in `_on_enable`).
+- touch_raw_driver: HARD_MAX_DELTA 1000 -> 1600 so the Touch can render more than 1 N in
+  contact (latch1_1144: motors 2/3 saturated at 1000 for ~30 % of the contact time). Defaults
+  unchanged (max_delta 600, max_force 1.0); rms_limit still caps the average command.
 - touch_to_franka: double click on stylus button 1 latches the clutch (`clutch_double_click`
   0.3 s, 0 = off): the robot stays coupled with the stylus left free, so pushing the robot by
   hand moves the stylus without any terminal command. The next press releases. Only a short

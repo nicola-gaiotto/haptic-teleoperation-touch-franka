@@ -129,6 +129,13 @@ class FrankaTeleop(Node):
         self.declare_parameter('admittance_stiffness', 400.0)   # [N/m]
         self.declare_parameter('admittance_max_jerk', 100.0)    # [m/s^3]
         self.declare_parameter('admittance_tracking_gain', 2.0) # [1/s] robot -> x_r
+        # Velocity feed-forward (2026-12-07): the free-motion damping acts on (v - v_target)
+        # instead of v, i.e. D_free * v_target is added to the force. Without it x_r lags the
+        # stylus by D/K (0.125 s with D 50, K 400) and the offset bound caps the free speed
+        # at K * max_offset / D (0.16 m/s). 0 = off, 1 = full. Only the free-motion part of
+        # the damping is fed forward, so the contact damping never pushes into an object.
+        self.declare_parameter('admittance_velocity_ff', 0.0)
+        self.declare_parameter('admittance_ff_filter_tau', 0.03)   # [s] low-pass of v_target
         # Variable damping: D rises from admittance_damping (free motion, fast) to
         # admittance_contact_damping (0 = same) as the force beyond the dead band grows to
         # admittance_contact_force [N]. High damping in contact, as Pagliara et al. 2025 on the
@@ -198,6 +205,8 @@ class FrankaTeleop(Node):
         self._vel_cmd = [0.0, 0.0, 0.0]
         self._last_cmd = None        # monotonic time of the last Twist
         self._target = None          # position target [m], base frame
+        self._ff_prev = None         # admittance velocity feed-forward state
+        self._ff_vel = [0.0, 0.0, 0.0]
         self._last_target = None     # monotonic time of the last target
         self._moving = False         # True while velocity motions are being sent
         self._wrench_bias = None     # O_F_ext_hat_K force at enable time
@@ -265,16 +274,39 @@ class FrankaTeleop(Node):
         moving = math.sqrt(sum(v * v for v in self._adm.v)) > 0.002
         return moving and now - self._adm_hold_t < 10.0
 
-    def _admittance2_step(self, target, position, mass, damping, stiffness=None):
+    def _target_velocity(self, target):
+        """Low-pass filtered velocity of the target [m/s] at the loop rate (0 at start)."""
+        dt = 1.0 / float(self.get_parameter('rate').value)
+        prev = self._ff_prev
+        self._ff_prev = list(target)
+        if prev is None:
+            self._ff_vel = [0.0, 0.0, 0.0]
+            return self._ff_vel
+        tau = float(self.get_parameter('admittance_ff_filter_tau').value)
+        a = dt / (tau + dt) if tau > 0.0 else 1.0
+        self._ff_vel = [v + a * ((t - p) / dt - v)
+                        for v, t, p in zip(self._ff_vel, target, prev)]
+        return self._ff_vel
+
+    def _admittance2_step(self, target, position, mass, damping, stiffness=None,
+                          feedforward=False):
         """Second-order admittance (limits.Admittance) -> velocity command [m/s].
-        stiffness None: admittance_stiffness."""
+        stiffness None: admittance_stiffness. feedforward: add admittance_velocity_ff x
+        D_free x v_target (raw target, before the offset bound)."""
         if self._adm.x is None:
             self._adm.reset(position)
             self._f_filt = None
+            self._ff_prev = None
+        ff_force = [0.0, 0.0, 0.0]
+        ff = float(self.get_parameter('admittance_velocity_ff').value)
+        if feedforward and ff > 0.0:
+            vt = self._target_velocity(target)
+            ff_force = [ff * damping * v for v in vt]
         target = limit_offset(
             target, self._adm.x, float(self.get_parameter('impedance_max_offset').value))
         f = deadband_force(self._filtered_env_force(),
                            float(self.get_parameter('admittance_deadband').value))
+        f_drive = [a + b for a, b in zip(f, ff_force)]
         d_contact = float(self.get_parameter('admittance_contact_damping').value)
         if d_contact > 0.0:
             n = math.sqrt(sum(v * v for v in f))
@@ -283,7 +315,7 @@ class FrankaTeleop(Node):
         if stiffness is None:
             stiffness = float(self.get_parameter('admittance_stiffness').value)
         x_r, v_r = self._adm.step(
-            target, f, mass, damping, stiffness,
+            target, f_drive, mass, damping, stiffness,
             1.0 / float(self.get_parameter('rate').value),
             float(self.get_parameter('max_speed').value),
             float(self.get_parameter('max_accel').value),
@@ -319,7 +351,13 @@ class FrankaTeleop(Node):
                 self.get_logger().error(
                     f'Cannot enable, robot error: {self._error}. Call /franka/recover first.')
                 return
-            self._centre, _ = self._arm.pose()
+            try:
+                self._centre, _ = self._arm.pose()
+            except Exception as exc:  # noqa: BLE001 - e.g. 'Net Exception' after a lost link
+                self.get_logger().error(
+                    f'Cannot enable, no robot state ({exc}). Check Desk (joints unlocked, FCI '
+                    'active, blue light) and the cable, then restart this node.')
+                return
             self._wrench_bias = None
             self._contact_latched = False
             self._f_filt = None
@@ -404,12 +442,14 @@ class FrankaTeleop(Node):
                     self._adm_hold = None
                     vel = self._admittance2_step(
                         target, position, mass,
-                        float(self.get_parameter('admittance_damping').value))
+                        float(self.get_parameter('admittance_damping').value),
+                        feedforward=True)
                 else:
                     vel = position_to_velocity(
                         target, position, float(self.get_parameter('position_gain').value),
                         float(self.get_parameter('position_deadband').value))
             elif self._adm_soft_stop(position, fresh_vel):
+                self._ff_prev = None     # no stale target velocity at the next engage
                 # Clutch released while x_r was moving: let the admittance bring it to rest
                 # (damped, acceleration and jerk limited) instead of a velocity step to zero.
                 # Lab 2026-12-01 (adm5_1551): releasing the clutch at 0.04 m/s gave
@@ -422,6 +462,7 @@ class FrankaTeleop(Node):
                     float(self.get_parameter('admittance_damping').value), stiffness=0.0)
             else:
                 self._adm.x = None   # clutch released: restart x_r from the robot next time
+                self._ff_prev = None
                 self._adm_hold = None
                 vel = self._vel_cmd if fresh_vel else [0.0, 0.0, 0.0]
             vel = clamp_speed(vel, float(self.get_parameter('max_speed').value))
