@@ -64,7 +64,7 @@ class TouchToFranka(Node):
         super().__init__('touch_to_franka')
         self.declare_parameter('scale', 1.0)
         self.declare_parameter('yaw_deg', 0.0)
-        self.declare_parameter('rate', 50.0)
+        self.declare_parameter('rate', 100.0)
         self.declare_parameter('touch_timeout', 0.1)
         self.declare_parameter('franka_timeout', 0.5)
         self.declare_parameter('clutch_topic', '/touch_to_franka/clutch')
@@ -83,13 +83,13 @@ class TouchToFranka(Node):
         self.declare_parameter('wrench_timeout', 0.1)         # [s]
         # Position-position coupling (tutor 2026-11-24): F = k * (robot - target) at the stylus
         self.declare_parameter('pp_enabled', False)
-        self.declare_parameter('pp_stiffness', 50.0)          # [N/m] at the stylus
-        self.declare_parameter('pp_deadband', 0.005)          # [m] tracking error, robot side
+        self.declare_parameter('pp_stiffness', 100.0)         # [N/m] at the stylus
+        self.declare_parameter('pp_deadband', 0.003)          # [m] tracking error, robot side
         self.declare_parameter('pp_timeout', 0.05)            # [s] max age of /franka/pose
         # Damping on the tracking-error rate [N s/m at the stylus] (0 = off), 2026-12-01:
         # F = pp_stiffness * e + pp_damping * de/dt (Pagliara et al. 2024/2025).
-        self.declare_parameter('pp_damping', 0.0)
-        self.declare_parameter('pp_rate_filter_tau', 0.05)    # [s] low-pass of de/dt
+        self.declare_parameter('pp_damping', 1.5)
+        self.declare_parameter('pp_rate_filter_tau', 0.02)    # [s] low-pass of de/dt
         # Low-pass on the target from the stylus [s] (0 = off), 2026-12-01: Omarali et al.
         # (TAROS 2019) filter the Touch position, Pagliara et al. 2025 use a 2 Hz tremor
         # filter. Each 0.01 s of time constant adds about 0.01 s of lag.

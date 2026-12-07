@@ -5,6 +5,10 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 
+- touch_to_franka: new defaults from the bilateral test of 2026-12-07 (robot pushed by hand,
+  stylus follows): `rate` 100 Hz (Touch force updated at the /franka/pose rate),
+  `pp_stiffness` 100 N/m, `pp_deadband` 3 mm, `pp_damping` 1.5 N s/m, `pp_rate_filter_tau`
+  0.02 s. Stylus tremble at 3-8 Hz 3x lower than with 150 N/m at 50 Hz (docs/09).
 - Removed approaches that did not work in the lab (still in the git history; results in
   docs/09): `control_mode` position and impedance (franky pose and impedance motions),
   `cartesian_impedance` (libfranka internal Cartesian impedance), the first-order admittance,
