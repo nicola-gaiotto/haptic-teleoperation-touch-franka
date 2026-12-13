@@ -1,0 +1,67 @@
+\chapter{Parameters of the Touch-side nodes}\label{app:params}
+
+The first value column is the default in the parameter file of the package; the second is the
+value in \code{teleop\_final.yaml}, the overlay used for the final measurements, where it differs.
+The parameters of \code{twist\_to\_target} are in \cref{tab:twist-params}.
+
+\begin{longtable}{@{}lllp{6.2cm}@{}}
+  \caption{Parameters of \code{touch\_raw\_driver} (\code{config/touch\_raw\_driver.yaml}).}
+  \label{tab:driver-params}\\
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{kp} & 0.8 & & proportional gain, command per count \\
+  \code{ki} & 1, 2, 2 & & integral gain per joint \\
+  \code{kd} & 0.03 & & derivative gain \\
+  \code{integral\_limit} & 250 & & anti-windup limit of the integral term \\
+  \code{kv} & 0.05 & & velocity feed-forward, command per count/s \\
+  \code{friction\_pos} & 84, 86, 93 & & friction feed-forward, positive direction (50\,\% of \cref{tab:friction}) \\
+  \code{friction\_neg} & 97, 86, 93 & & friction feed-forward, negative direction \\
+  \code{friction\_err\_scale} & 30 & & counts; smoothing of the friction term near the target \\
+  \code{max\_delta} & 600 & 1600 & command limit; hard limit in the code 600 until 24 November 2026, then 1000, now 1600 \\
+  \code{max\_ref\_speed} & 1000 & & reference speed limit, counts/s \\
+  \code{vel\_filter\_alpha} & 0.2 & & low-pass factor of the joint velocity \\
+  \code{publish\_rate} & 100 & & Hz \\
+  \code{gravity\_gain} & 0.85 & & fraction of the gravity model applied \\
+  \code{rms\_limit} & 480 & 750 & thermal protection threshold, command units \\
+  \code{rms\_time\_constant} & 10 & & s \\
+  \code{force\_gain} & 6780 & & command per N\,m (\cref{sec:force-mode}) \\
+  \code{max\_force} & 1.0 & 1.5 & N; hard limit in the code \SI{3}{\newton} \\
+  \code{force\_timeout} & 0.1 & & s; force set to zero without new commands \\
+  \code{force\_slew\_rate} & 20 & & N/s \\
+  \code{force\_damping} & 0 & 1.0 & N\,s/m, Cartesian damping in force mode \\
+\end{longtable}
+
+\begin{longtable}{@{}lllp{6.2cm}@{}}
+  \caption{Mapping, clutch and button parameters of \code{touch\_to\_franka}
+    (\code{config/touch\_to\_franka.yaml}). The force-feedback parameters belong to
+    \cref{ch:robot-pending}.}
+  \label{tab:t2f-params}\\
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{scale} & 1.0 & & $s$ in \cref{eq:mapping} \\
+  \code{yaw\_deg} & 0 & & $\psi$ in \cref{eq:mapping} \\
+  \code{rate} & 100 & & Hz; 50 in the first tests \\
+  \code{touch\_timeout} & 0.1 & & s; release when \topic{/touch/pose} is older \\
+  \code{franka\_timeout} & 0.5 & & s; \topic{/franka/pose} must be newer to engage \\
+  \code{buttons\_enabled} & false & true & use the stylus buttons \\
+  \code{clutch\_button} & 0 & & button~1, nearer the tip \\
+  \code{gripper\_button} & 1 & & button~2 \\
+  \code{clutch\_double\_click} & 0.3 & & s; double click latches the clutch (0 = off) \\
+  \code{target\_filter\_tau} & 0 & & s; low-pass of the target (0 = off) \\
+\end{longtable}

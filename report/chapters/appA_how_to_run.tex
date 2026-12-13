@@ -1,0 +1,91 @@
+\chapter{How to run the system}\label{app:run}
+
+The commands below are those of the repository at version 1.0.0. Each block runs in its own
+terminal. The repository README and the files in \code{docs/} give the same instructions with
+more detail.
+
+\section{Touch only}
+Any Ubuntu PC with ROS~2 (Jazzy on the laptop, Humble on the lab PC). The vendor software is not
+needed.
+
+\begin{lstlisting}[caption={Build and calibration files.}]
+sudo apt install python3-usb python3-numpy python3-tk \
+     ros-$ROS_DISTRO-teleop-twist-keyboard ros-$ROS_DISTRO-xacro
+mkdir -p ~/geomagic_ws/src && cd ~/geomagic_ws/src
+git clone https://github.com/nicola-gaiotto/haptic-teleoperation-touch-franka.git
+cd ~/geomagic_ws
+colcon build --symlink-install --packages-select touch_raw_driver touch_teleop
+source install/setup.bash
+mkdir -p ~/.touch_raw_driver
+cp src/haptic-teleoperation-touch-franka/calibration/*.json ~/.touch_raw_driver/
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Driver alone: read the pose and send one target (stylus in the inkwell at start).}]
+# Terminal 1
+ros2 launch touch_raw_driver touch_raw_driver.launch.py
+# Terminal 2
+ros2 topic echo /touch/pose --field pose.position
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/target geometry_msgs/msg/Point "{x: 0.05, y: 0.0, z: 0.0}"
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: false}"
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Keyboard teleoperation with control panel and RViz (\cref{ch:keyboard}).}]
+# Terminal 1: driver, twist_to_target, control panel, RViz
+ros2 launch touch_teleop teleop.launch.py
+# Terminal 2: motors on (stylus held at mid-workspace)
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+# Terminal 3: keyboard (this window must have the focus)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/touch/cmd_vel
+\end{lstlisting}
+
+\section{Touch and FR3 on the lab PC}
+The lab PC has the PREEMPT\_RT kernel, ROS~2 Humble and \code{franky} 1.1.1 in the conda
+environment \code{franky\_env}; the workspace is \code{\textasciitilde/franka\_ws}. The Touch nodes
+run with the system Python and \code{franka\_teleop} with the conda Python. The file
+\code{teleop\_final.yaml} holds the final configuration and is loaded after each node's own
+parameter file. The emergency stop must be within reach.
+
+\begin{lstlisting}[caption={Terminal 1: Touch driver.}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run touch_raw_driver touch_raw_driver --ros-args \
+  --params-file ~/franka_ws/install/touch_raw_driver/share/touch_raw_driver/config/touch_raw_driver.yaml \
+  --params-file $CFG/teleop_final.yaml
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Terminal 2: Touch motors on, force mode.}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/mode std_msgs/msg/String "{data: force}"
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Terminal 3: robot node (moves to the ready pose, then waits disabled).}]
+source /opt/ros/humble/setup.bash
+conda activate franky_env && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+python -m franka_teleop.franka_teleop_node --ros-args \
+  --params-file $CFG/franka_teleop.yaml --params-file $CFG/teleop_final.yaml \
+  -p robot_ip:=172.16.0.2 -p go_home:=true
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Terminal 4: coupling node (\cref{ch:t2f}).}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run franka_teleop touch_to_franka --ros-args \
+  --params-file $CFG/touch_to_franka.yaml --params-file $CFG/teleop_final.yaml
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Terminal 5: enable the robot, then hold button 1 to move; disable at the end.}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: false}"
+\end{lstlisting}
+
+If \code{ros2} commands hang after a crash, all ROS processes have to be stopped and the stale
+shared-memory files of Fast DDS removed with
+\code{rm -f /dev/shm/fastrtps\_* /dev/shm/sem.fastrtps\_*}.

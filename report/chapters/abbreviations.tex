@@ -1,0 +1,31 @@
+\chapter*{Symbols and abbreviations}
+\addcontentsline{toc}{chapter}{Symbols and abbreviations}
+
+\section*{Symbols}
+\begin{tabular}{@{}p{2.2cm}l@{}}
+  $e_i$ & encoder count of joint $i$ of the Touch \\
+  $q_0, q_1, q_2$ & joint angles of the Touch arm (base, first link, second link) \\
+  $L_1, L_2$ & link lengths of the Touch arm \\
+  $p_t$, $p_f$ & stylus position, robot end-effector position \\
+  $p^\ast$ & robot target computed from the stylus \\
+  $s$ & motion scale between stylus and robot \\
+  $u_i$ & motor command of motor $i$, offset from the zero-current value 2048 \\
+  $g_i$ & motor command that holds the arm against gravity \\
+  $J$ & Jacobian of the stylus position with respect to the encoders \\
+  $F$ & force at the stylus tip \\
+  $k_F$ & force gain, motor command per newton metre \\
+\end{tabular}
+
+\section*{Abbreviations}
+\begin{tabular}{@{}p{2.2cm}l@{}}
+  DAC & digital-to-analogue converter \\
+  DOF & degree of freedom \\
+  FCI & Franka Control Interface \\
+  FR3 & Franka Research~3 \\
+  HID & human interface device (USB device class) \\
+  PID & proportional--integral--derivative (controller) \\
+  RMS & root mean square \\
+  ROS & Robot Operating System \\
+  URDF & Unified Robot Description Format \\
+  USB & Universal Serial Bus \\
+\end{tabular}

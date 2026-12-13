@@ -1,0 +1,29 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This report describes the development of a haptic teleoperation system in which a
+3D Systems Touch, a desktop haptic device, commands a Franka Research~3 (FR3) robot arm through
+ROS~2, and the contacts of the robot are rendered back on the stylus.
+
+On the Linux computer used for the project the vendor library read the device correctly but
+never moved the motors. A capture of the USB traffic showed the cause: all \num{4263} motor
+packets sent while a \SI{1}{\newton} force was requested carried the zero-current value. I
+decoded the USB protocol of the device and wrote a ROS~2 driver that exchanges these packets
+directly, without the vendor library. The driver identifies the kinematics of the arm against
+the vendor software used read-only, compensates gravity and joint friction with models
+identified on the device, renders Cartesian forces calibrated with a kitchen scale, and
+publishes the two stylus buttons. On top of it, a keyboard teleoperation node and an RViz model
+of the device were built and validated with the tutor.
+
+The device was then connected to the FR3 in the lab. A coupling node maps the stylus motion to
+a robot target relative to the poses stored when a clutch is engaged, so that the robot never
+jumps, and turns the stylus buttons into a hold-to-move clutch and a gripper toggle. In the
+first test on the real robot the target followed the stylus with a constant offset (standard
+deviation below \SI{0.12}{\milli\metre} on each axis).
+
+\placeholder{Add the robot-side results (lag, contact force, pick and place) once the chapters on
+the robot control are written.}
+
+\vspace{1em}
+\noindent\textbf{Keywords:} bilateral teleoperation, haptic device, 3D Systems Touch, USB HID,
+ROS~2, Franka Research~3, position--position coupling

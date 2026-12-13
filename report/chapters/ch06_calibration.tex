@@ -1,0 +1,173 @@
+\chapter{Calibration of the device}\label{ch:calib}
+
+The driver of \cref{ch:driver} works in encoder counts and motor command units. To give
+positions in metres, hold the arm against gravity and render forces in newtons, it needs four
+models of the device. They were identified on my Touch with the scripts in
+\code{tools/calibration} and are stored in two files read by the driver at start-up:
+\code{kinematics.json} and \code{gravity.json}, versioned in the repository.
+
+\section{Kinematic model}\label{sec:kinematics}
+OpenHaptics cannot drive the motors on this computer, but it reads the device correctly. I used
+it read-only, as a measuring instrument. A small C program, \code{kin\_logger}, recorded at
+\SI{100}{\hertz} the raw encoders, the joint angles and the stylus position computed by
+OpenHaptics while I moved the stylus by hand through the whole workspace for \SI{60}{\second},
+starting from the inkwell (\num{5482} samples, \cref{fig:kin-workspace}). \code{kin\_fit.py} then
+fitted, by linear least squares, first a linear map from encoders to joint angles and then the
+position as a function of the angles. Two candidate structures were tried for the second step;
+the one that fits is that of \cref{fig:touch-kinematics}:
+\begin{equation}
+\begin{aligned}
+  q_i &= c_i\, e_i, \qquad c = (-4.112,\ -4.0803,\ 4.0749)\times10^{-4}\ \si{\radian}\text{ per count},\\
+  r &= L_1\cos q_1 + L_2 \sin q_2,\\
+  x &= -r\sin q_0 + x_0,\qquad y = L_1\sin q_1 - L_2\cos q_2 + y_0,\qquad z = r\cos q_0 + z_0,
+\end{aligned}
+\label{eq:fk}
+\end{equation}
+in the OpenHaptics frame, with $L_1 = L_2 = \SI{133.35}{\milli\metre}$ and
+$(x_0, y_0, z_0) = (0.0,\ 23.35,\ -168.35)$\,mm. Here $e_i$ are the encoder values as OpenHaptics
+reports them; the raw USB values of joints 0 and 1 have the opposite sign (\cref{ch:driver}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_kinematic_workspace.pdf}
+  \caption{Stylus positions recorded by OpenHaptics during the \SI{60}{\second} kinematic
+    calibration, in the frame \code{touch\_base}. The circle is the inkwell.}
+  \label{fig:kin-workspace}
+\end{figure}
+
+Over the whole log, the position computed with \cref{eq:fk} differs from the one computed by
+OpenHaptics by \SI{0.48}{\micro\metre} RMS and \SI{0.85}{\micro\metre} at most, which is the
+rounding of the log (three decimals in millimetres). The fitted link length, \SI{133.35}{\milli\metre},
+is also the ``arm length'' of \num{133350} reported by the device itself in its start-up answers
+(\cref{app:usb}). The model therefore reproduces the kinematics used by the vendor; it was not
+compared with an external measurement of the stylus position. As an independent check, the raw
+encoders with the stylus in the inkwell, $(0, 659, -910)$, give $(0.000,\ 0.088,\ -0.066)$\,m in
+\code{touch\_base}, the same position published by the third-party driver (\cref{tab:d1}).
+
+The inverse kinematics needed for Cartesian targets is analytic: the base angle follows from
+$\operatorname{atan2}(-x, z)$, and $q_1$, $q_2$ from the planar two-link problem in the vertical
+plane, solved with the law of cosines.
+
+\section{Gravity compensation}\label{sec:gravity}
+With $q_2$ measured as an absolute link angle, the torque that gravity applies on each motor
+is a combination of sines and cosines of the joint angles. The model has no constant terms:
+\begin{equation}
+  g_i(q) = c_{i,1}\cos q_1 + c_{i,2}\sin q_1 + c_{i,3}\sin q_2 + c_{i,4}\cos q_2 .
+  \label{eq:gravity}
+\end{equation}
+The coefficients were identified with \code{gravity\_calibration.py}, with the Touch at the edge
+of the table so that the stylus hangs freely. In a first phase of \SI{25}{\second}, with the
+motors off, I moved the arm through the workspace. The script then drove the arm to up to 16
+poses chosen among those visited, and recorded the command needed to hold each pose. Static
+friction makes this command depend on the side from which the pose is reached, so each pose was
+approached from both sides and the two values were averaged.
+
+The final procedure is the third version. A polynomial in the raw encoder counts was fooled by
+friction and by poses where the stylus rested on the table. A rectangular grid of joint angles
+included poses that the arm cannot reach, because joints 1 and 2 have coupled limits, and the
+motor pushed against a mechanical stop. Choosing the poses among those visited by hand solved
+both problems. The script also refuses to save a model that predicts more than 550 command units
+anywhere in the visited workspace.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_gravity_model.pdf}
+  \caption{Gravity calibration: command needed to hold the arm in the seven valid poses (mean of
+    the two approach directions) and the identified decoupled model of \cref{eq:gravity}.}
+  \label{fig:gravity}
+\end{figure}
+
+Seven poses were valid, and the decoupled variant of \cref{eq:gravity}, in which motor~1 depends
+on $q_1$ only and motor~2 on $q_2$ only, was kept:
+\begin{equation}
+  g_1 = -239.3\cos q_1 - 78.4\sin q_1, \qquad g_2 = 409.7\sin q_2 + 252.1\cos q_2 .
+\end{equation}
+The residual is 50 command units RMS for motor~2 but 102 for motor~1 (\cref{fig:gravity}), of
+the same order as the joint friction measured in the next section. Poses with the second link
+nearly horizontal needed more than 600 units, then the hard command limit of the driver, and
+were rejected. For these reasons the driver applies the model with a gain below one
+(\code{gravity\_gain}, first 0.7, then 0.85 after the tuning of \cref{ch:keyboard}) and leaves the
+rest to the integral term of \cref{eq:pid}.
+
+\section{Joint friction}\label{sec:friction}
+\code{friction\_identification.py} holds all joints with the PID, then slowly ramps the command
+of one joint in one direction until the joint breaks away, three times per direction, and takes
+the median. For joints 1 and 2 the two breakaway commands lie on either side of the gravity load,
+so the friction is half of their difference. \Cref{tab:friction} shows that the friction is of
+the same size as the gravity load. Half of it is compensated by the feed-forward term $f_i$ of
+\cref{eq:pid}; its effect on tracking is shown in \cref{ch:keyboard}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Breakaway friction of the Touch joints, in motor command units.}
+  \label{tab:friction}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Joint & Breakaway friction & Remark \\
+    \midrule
+    0 (base) & 168 in one direction, 194 in the other & left/right asymmetry \\
+    1 & 172 & gravity load about 285 \\
+    2 & 187 & gravity load about 240 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Force rendering}\label{sec:force-mode}
+In \code{force} mode a force $F$ at the stylus, expressed in \code{touch\_base}, is converted to
+motor commands with the transpose of the Jacobian \citep{siciliano2009}. The Jacobian $J$ of the
+stylus position with respect to the raw encoders is computed numerically from \cref{eq:fk}, and
+\begin{equation}
+  \tau = J^{\top} F,\qquad
+  u_i = \sigma_i\,k_F\,\frac{\tau_i}{|\mathrm{d}q_i/\mathrm{d}e_i|} + g_i(q),
+  \label{eq:force}
+\end{equation}
+where the division turns the torque per count into a joint torque in newton metres and $k_F$ is
+the force gain in command units per newton metre. The requested force is limited in norm,
+changes by at most \SI{20}{\newton\per\second} and returns to zero if no new value arrives for
+\SI{0.1}{\second}. A unit test checks that the rendered force always does positive work along
+the requested direction. With the stylus free, a constant \SI{0.8}{\newton} along $+x$, $+y$ and
+$+z$ moved it to the right, away from the operator and up: all three directions were correct.
+
+\subsection{Calibration of the force gain}
+The first value of $k_F$, 2000, was an estimate. On 2026-11-20 I measured it with a kitchen scale
+of \SI{1}{\gram} resolution (\cref{fig:scale-photo}). The stylus lay flat on the plate, right
+under the gimbal centre where the force is applied, so that the arm pushed down through it; the
+stylus cannot stand on its tip. The scale was tared with zero force, and
+\code{force\_calibration.py} requested downward forces while I typed in the readings.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.48\linewidth]{photos/touch_scale_setup.jpg}
+  \caption{Setup of the force calibration: the stylus lies on the plate of a kitchen scale, under
+    the gimbal, and the arm pushes it down.}
+  \label{fig:scale-photo}
+\end{figure}
+
+Friction made the first attempt useless: with forces only increasing from 0.25 to
+\SI{1.25}{\newton}, the scale read zero up to \SI{0.75}{\newton}, because the still arm held part
+of the load. The final procedure goes up and then down without returning to zero
+($0.5 \rightarrow 2.5 \rightarrow \SI{0.5}{\newton}$, two passes). Going up, friction subtracts
+from the force on the plate; going down, it adds; the mean of the two cancels it
+(\cref{fig:force-calib}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{force_calibration.pdf}
+  \caption{Force calibration (2026-11-20, two passes): force measured by the scale against the
+    force requested with the estimated gain 2000. The fit gives $k_F = 2000/0.295 \approx 6780$.}
+  \label{fig:force-calib}
+\end{figure}
+
+The fit, measured $= 0.295 \times \text{requested} - \SI{0.016}{\newton}$ (RMS residual
+\SI{0.016}{\newton}), gives $k_F \approx 6780$ command units per newton metre; the friction seen
+at the stylus is about $\pm\SI{0.12}{\newton}$. A check with the new gain gave
+\SI{0.194}{\newton} for \SI{0.2}{\newton} requested and \SI{0.385}{\newton} for
+\SI{0.4}{\newton}. The forces sent to the Touch before this date were therefore about 0.3 times
+their nominal value. Only the vertical direction, which involves joints 1 and 2, was
+calibrated; that joint~0 has the same gain is an assumption. With the command limit of 600, the
+largest force the Touch could render in this pose was about \SI{0.7}{\newton}, well below the
+\SI{3.3}{\newton} of the datasheet.
+
+\placeholder{Kitchen-scale check of the higher forces made possible later by the larger command
+limit (0.7, 1.0 and \SI{1.5}{\newton} requested; up/down procedure), and a photo with the scale
+display readable during one step.}

@@ -1,0 +1,107 @@
+\chapter{USB protocol of the Touch}\label{app:usb}
+
+The protocol was decoded from \code{usbmon} captures of the vendor software on my device
+(USB ID \code{2988:0304}, Touch Device Driver 2025.12.10). It is not an official description:
+fields marked as inferred were deduced from their size and behaviour, and other firmware versions
+may differ.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{USB interface of the Touch.}
+  \label{tab:usb-device}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Item & Value \\
+    \midrule
+    USB & 2.0 full speed, self-powered \\
+    Interface & one HID interface with vendor-defined usage pages (\code{0xFFxx}) \\
+    Endpoint \code{0x81} IN & interrupt, 64 bytes, interval \SI{1}{\milli\second} (device to PC) \\
+    Endpoint \code{0x02} OUT & interrupt, 64 bytes, interval \SI{1}{\milli\second} (PC to device) \\
+    Linux & the vendor software detaches \code{usbhid} and opens the device through usbfs \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{HID reports of the Touch.}
+  \label{tab:usb-reports}
+  \begin{tabular}{@{}clll@{}}
+    \toprule
+    ID & Direction & Payload & Use \\
+    \midrule
+    8 & PC $\rightarrow$ device, control SET\_REPORT & 59 B & queries (``give me parameter $N$'') \\
+    9 & device $\rightarrow$ PC, control GET\_REPORT & 103 B & answers to the queries, as text \\
+    10 & PC $\rightarrow$ device, endpoint \code{0x02} & 11 B & motor command, periodic \\
+    11 & device $\rightarrow$ PC, endpoint \code{0x81} & 34 B & device state, periodic \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Motor command (report 10)}
+\begin{center}\small
+  \begin{tabular}{@{}cclp{7.4cm}@{}}
+    \toprule
+    Offset & Size & Type & Field \\
+    \midrule
+    0 & 1 & -- & report ID \code{0x0a} \\
+    1 & 4 & uint32 LE & command counter, incremented with every packet \\
+    5 & 2 & uint16 LE & motor 0, 2048 (\code{0x0800}) is zero current \\
+    7 & 2 & uint16 LE & motor 1 \\
+    9 & 2 & uint16 LE & motor 2 \\
+    11 & 1 & -- & flags, always \code{0x03} in the captures (inferred) \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+The vendor library sends one packet about every \SI{2}{\milli\second}. \code{touch\_raw\_driver}
+writes $2048 + u_i$, with $|u_i|$ limited by \code{max\_delta} and by a hard limit in the code
+(\cref{app:params}).
+
+\section{Device state (report 11)}
+\begin{center}\small
+  \begin{tabular}{@{}cclp{7.4cm}@{}}
+    \toprule
+    Offset & Size & Type & Field \\
+    \midrule
+    0 & 1 & -- & report ID \code{0x0b} \\
+    1 & 4 & uint32 LE & device counter \\
+    5 & 4 & uint32 LE & echo of the last command counter received \\
+    9 & $13 \times 2$ & int16 LE & \code{enc0}--\code{enc5}, then status values \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+\code{enc0}--\code{enc2} are the arm joint encoders and \code{enc3}--\code{enc5} the gimbal
+sensors. With the stylus in the inkwell the values are
+$(0, 659, -910, \approx 2048, \approx 2655, \approx 2184)$. The echo of the command counter shows
+that the device received each command. A further value equal to 1 was seen with the stylus in the
+inkwell (inferred: inkwell switch or status flag). The stylus buttons are bit~0 of byte~23
+(button~1, nearer the tip) and bit~0 of byte~25 (button~2), 1 while pressed (\cref{sec:buttons}).
+
+The raw encoder values differ in sign from \code{HD\_CURRENT\_ENCODER\_VALUES} of OpenHaptics for
+two joints. \code{enc0} and \code{enc1} have the opposite sign (\code{enc1} reads $+659$ in the
+inkwell against $-659$, and the ranges are mirrored), while \code{enc2} has the same sign ($-910$
+against $-909$).
+
+\section{Start-up queries (reports 8 and 9)}
+At start-up the vendor library queries the device, and the answers are ASCII text.
+\Cref{tab:usb-queries} gives examples; \code{usbmon} truncates each answer to 32 bytes. The device
+stores its own configuration, so no configuration file is needed on disk. The arm length of
+\num{133350} is the link length found in \cref{sec:kinematics}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Examples of answers to the start-up queries.}
+  \label{tab:usb-queries}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Group & Answers \\
+    \midrule
+    Identity & \code{Default Device - Device Name}, \code{24079000373 - Serial Number}, \code{1 - TOUCH} \\
+    Geometry & \code{133350 - Arm Length}; capstans $X/Y/Z$ 134030 / 132996 / 132820; pulleys; workspace offsets $-110000$ and $-35000$ \\
+    Calibration & $X/Y/Z$ encoders \code{02048}, gimbal encoders \code{04915}, reset angles \\
+    Motors & $X/Y/Z$ motor type 1; yaw, roll and pitch motor type 0 (no gimbal motors) \\
+    Rendering & \code{00500 (0x01F4) - Stiffness}, \code{00003 - Damping}, \code{00000 - Max Torque} \\
+    Diagnostics & \code{No diagnostic running}; some diagnostic commands do not exist \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

@@ -1,4 +1,4 @@
-% Project report: Bilateral haptic teleoperation 3D Systems Touch -> ROS 2 -> Franka Research 3
+% Project report: haptic teleoperation of a Franka Research 3 with a 3D Systems Touch over ROS 2
 % Build: latexmk -pdf main.tex   (or upload the report/ folder to Overleaf, compiler pdfLaTeX)
 \documentclass[11pt,a4paper,oneside]{report}
 
@@ -7,20 +7,23 @@
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
-\usepackage{booktabs,tabularx,multirow}
+\usepackage{booktabs,tabularx,multirow,longtable}
 \usepackage{siunitx}
 \usepackage[dvipsnames]{xcolor}
 \usepackage{caption,subcaption}
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,automata,decorations.pathreplacing,angles,quotes,backgrounds}
 \usepackage{tcolorbox}
-\usepackage[round,sort&compress]{natbib}
+\usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
 \usepackage[nameinlink,capitalise]{cleveref}
+\usepackage{titlesec}
 
 \graphicspath{{figures/}}
 \sisetup{range-phrase=--,range-units=single,per-mode=symbol}
@@ -28,6 +31,9 @@
 \captionsetup{font=small,labelfont=bf}
 \lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
         framerule=0.3pt,rulecolor=\color{gray!60},backgroundcolor=\color{gray!5}}
+% Chapter headings in the style of a thesis: number and title on one line.
+\titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\thechapter}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
 
 % ---------------------------------------------------------------- project macros
 % \code / \topic: typewriter text that may break after an underscore
@@ -35,49 +41,47 @@
 \newcommand{\code}[1]{{\let\_\codeus\ttfamily #1}}
 \newcommand{\topic}[1]{{\let\_\codeus\ttfamily #1}}
 \setlength{\emergencystretch}{2em}
-% A statement not (yet) supported by a measurement.
+% A statement that no measurement supports.
 \newcommand{\hypothesis}[1]{\textit{Hypothesis: #1}}
-% Content still to be produced (new measurement, photo, video): must be empty before submission.
+% Material still to be produced (photo, screenshot, measurement). None may be left at submission.
 \newtcolorbox{placeholderbox}{colback=orange!8,colframe=orange!70!black,boxrule=0.5pt,
   arc=1pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
 \newcommand{\placeholder}[1]{\begin{placeholderbox}\textbf{TO DO:} #1\end{placeholderbox}}
+% A figure slot for a photo or screenshot that has not been taken yet.
+\newcommand{\photoslot}[2]{%
+  \fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\color{orange!70!black}%
+  \textbf{Photo / screenshot to add}\\[2pt] #2}}}
 
 \newcommand{\Fext}{F_{\mathrm{ext}}}
 
 \begin{document}
 
-\input{chapters/00_titlepage}
+\input{chapters/titlepage}
 
 \pagenumbering{roman}
-\input{chapters/00_abstract}
+\input{chapters/abstract}
 \tableofcontents
-\listoffigures
-\listoftables
+\input{chapters/abbreviations}
 \clearpage
 \pagenumbering{arabic}
 
-\input{chapters/01_introduction}
-\input{chapters/02_background}
-\input{chapters/03_system}
-\input{chapters/04_touch_driver}
-\input{chapters/05_touch_calibration}
-\input{chapters/06_keyboard}
-\input{chapters/07_position_teleop}
-\input{chapters/08_latency}
-\input{chapters/09_force_feedback}
-\input{chapters/10_compliant_contact}
-\input{chapters/11_pick_and_place}
-\input{chapters/12_safety}
-\input{chapters/13_discussion}
-\input{chapters/14_conclusions}
+\input{chapters/ch01_introduction}
+\input{chapters/ch02_background}
+\input{chapters/ch03_setup}
+\input{chapters/ch04_pose_reading}
+\input{chapters/ch05_usb_driver}
+\input{chapters/ch06_calibration}
+\input{chapters/ch07_keyboard_gui}
+\input{chapters/ch08_touch_to_franka}
+\input{chapters/ch09_robot_pending}
 
-\bibliographystyle{plainnat}
+\bibliographystyle{IEEEtranN}
 \bibliography{references}
 
 \appendix
-\input{chapters/A_how_to_run}
-\input{chapters/B_parameters}
-\input{chapters/C_experiments}
-\input{chapters/D_work_log}
+\input{chapters/appA_how_to_run}
+\input{chapters/appB_work_log}
+\input{chapters/appC_usb_protocol}
+\input{chapters/appD_parameters}
 
 \end{document}

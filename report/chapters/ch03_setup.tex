@@ -1,0 +1,91 @@
+\chapter{Experimental setup}\label{ch:setup}
+
+\section{Hardware and software}
+The project used two computers (\cref{tab:setup}). The work on the Touch alone was done on my
+laptop, where the vendor software could be installed; everything that involves the robot runs on
+the lab PC, which is connected to the FR3 through a dedicated Ethernet port and has the real-time
+kernel required by \code{libfranka}. The Touch was moved between the two machines; only one
+program at a time can open it.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Hardware and software.}
+  \label{tab:setup}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    & Laptop (Chapters \ref{ch:pose}--\ref{ch:keyboard}) & Lab PC (\cref{ch:t2f} on) \\
+    \midrule
+    Machine & Intel Core Ultra 7 258V, 32 GB RAM & HP Z2 G9 \\
+    Operating system & Ubuntu 24.04.5 LTS & Ubuntu with PREEMPT\_RT kernel \code{6.8.0-rt8} \\
+    ROS~2 & Jazzy & Humble \\
+    Python & system Python 3.12 & system Python for the Touch; conda environment (Python 3.10) with \code{franky} 1.1.1 for the robot \\
+    3D Systems software & Touch Device Driver 2025.12.10 (and 2024.09.19), OpenHaptics 3.4 & none \\
+    Devices & 3D Systems Touch (USB ID \code{2988:0304}, serial 24079000373) & the same Touch; FR3 with Franka Hand, FCI at \code{172.16.0.2} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\placeholder{Photo of the lab setup taken from behind the operator: the Touch on the desk, the
+lab PC screens and the FR3 with the Hand in the background.}
+
+\section{Software organisation}
+The code is in one repository \citep{repo} with three ROS~2 packages and a set of stand-alone
+tools (\cref{tab:packages}). Each node has its parameters in a YAML file, and every parameter
+can also be changed at runtime with \code{ros2 param set}, which was used a lot while tuning.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Packages and tools of the repository.}
+  \label{tab:packages}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Package / folder & Content \\
+    \midrule
+    \code{touch\_raw\_driver} & USB driver of the Touch (\cref{ch:driver,ch:calib}) \\
+    \code{touch\_teleop} & keyboard teleoperation, control panel and RViz model of the Touch (\cref{ch:keyboard}) \\
+    \code{franka\_teleop} & the coupling node \code{touch\_to\_franka} (\cref{ch:t2f}) and the robot node \code{franka\_teleop} (\cref{ch:robot-pending}) \\
+    \code{tools/usb} & scripts used to decode the USB protocol and the stylus buttons \\
+    \code{tools/calibration} & kinematic, gravity, friction and force calibration \\
+    \code{tools/analysis} & analysis of the ROS~2 recordings \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\Cref{fig:architecture} shows the nodes of the complete system and the main topics between
+them. The Touch side and the robot side meet only in \code{touch\_to\_franka}: the driver knows
+nothing about the robot, and the robot node knows nothing about the Touch.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      node distance=1.2cm and 1.6cm,
+      blk/.style={draw,rounded corners=2pt,align=center,minimum height=1.1cm,minimum width=3.0cm,
+                  fill=gray!6,font=\small},
+      hw/.style={blk,fill=blue!6},
+      lbl/.style={font=\scriptsize\ttfamily,align=center},
+      >={Stealth[length=2mm]}]
+    \node[hw]  (touch) {3D Systems\\Touch};
+    \node[blk, right=of touch] (drv) {\code{touch\_raw\_driver}\\\scriptsize Chapters \ref{ch:driver}--\ref{ch:keyboard}};
+    \node[blk, right=2.4cm of drv] (t2f) {\code{touch\_to\_franka}\\\scriptsize \cref{ch:t2f}};
+    \node[blk, below=1.8cm of t2f] (ft) {\code{franka\_teleop}\\\scriptsize \cref{ch:robot-pending}};
+    \node[hw,  left=2.4cm of ft] (fr3) {Franka Research 3\\+ Hand};
+    \draw[<->] (touch) -- node[lbl,above]{USB HID} (drv);
+    \draw[->] ([yshift=3mm]drv.east) -- node[lbl,above]{/touch/pose\\/touch/buttons} ([yshift=3mm]t2f.west);
+    \draw[<-] ([yshift=-3mm]drv.east) -- node[lbl,below]{/touch/force} ([yshift=-3mm]t2f.west);
+    \draw[->] ([xshift=-6mm]t2f.south) -- node[lbl,left]{/franka/target\\/franka/gripper} ([xshift=-6mm]ft.north);
+    \draw[<-] ([xshift=6mm]t2f.south) -- node[lbl,right]{/franka/pose\\/franka/status} ([xshift=6mm]ft.north);
+    \draw[<->] (ft) -- node[lbl,above]{franky / FCI} (fr3);
+  \end{tikzpicture}
+  \caption{Nodes and main topics of the teleoperation system.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Reference frames}\label{sec:frames}
+The Touch position is expressed in a frame \code{touch\_base} with $x$ to the operator's right,
+$y$ forward (away from the operator, towards the device) and $z$ up, in metres, with the origin
+near the centre of the workspace. It is the frame of the ROS~2 driver used in \cref{ch:pose},
+kept unchanged so that the two drivers can be compared directly. The robot base frame
+(\code{fr3\_link0}) was measured on 2026-11-02 by commanding \SI{1}{\centi\metre\per\second} for
+\SI{1}{\second} along each base axis and watching from the operator's chair: $+x$ moved the
+gripper to the operator's right, $+y$ away from the operator and $+z$ up. The two frames
+therefore have the same orientation, and the mapping of \cref{ch:t2f} needs no rotation.
