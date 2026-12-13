@@ -25,10 +25,33 @@ Both are downloaded from the official 3D Systems support site and are not redist
 
 ## Libraries
 
+- [franky](https://github.com/TimSchneider42/franky) (`franky-control` 1.1.1 in the lab):
+  FR3 control from Python (Cartesian velocity motions, gripper, external force estimate);
+  [franky-sim](https://pypi.org/project/franky-sim/) for tests without the robot.
 - [PyUSB](https://github.com/pyusb/pyusb) (`python3-usb`), [NumPy](https://numpy.org/).
 - Linux `usbmon` for USB traffic capture.
 
 ## Papers and material
+
+Control scheme (see docs/09 and docs/10):
+
+- L. Pagliara, E. Ferrentino, A. Chiacchio, G. Russo, "Safe haptic teleoperations of
+  admittance controlled robots with virtualization of the force feedback", 2024,
+  [arXiv:2404.07672](https://arxiv.org/abs/2404.07672). Second-order admittance on the robot
+  and a force on the master from the motion error: the model of `franka_teleop` and
+  `touch_to_franka`.
+- L. Pagliara, V. Petrone, E. Ferrentino, A. Chiacchio, G. Russo, "Haptic bilateral
+  teleoperation system for free-hand dental procedures",
+  [arXiv:2503.21288](https://arxiv.org/abs/2503.21288). Same scheme with a Touch as master,
+  higher damping along the contact normal.
+- B. Omarali et al., TAROS 2019: Touch → Panda teleoperation through the Franka Cartesian
+  velocity interface, with velocity, acceleration and jerk limits.
+- P. F. Hokayem, M. W. Spong, "Bilateral teleoperation: An historical survey", Automatica,
+  2006 (suggested by the supervisor; position-position coupling).
+- D. A. Lawrence, "Stability and transparency in bilateral teleoperation", IEEE Transactions
+  on Robotics and Automation, 1993.
+
+Other material:
 
 - Y. Yang, D. Constantinescu, Y. Shi, "Input-to-State Stable Bilateral Teleoperation by
   Dynamic Interconnection and Damping Injection: Theory and Experiments", IEEE
