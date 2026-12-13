@@ -1,0 +1,45 @@
+# Final configuration of the bilateral teleoperation (Touch <-> FR3), lab 2026-12-07.
+# Used for the demo video and the final measurements (recordings speed2_1632, video_1709):
+# free motion delay ~60-70 ms, RMS tracking error 5-9 mm at up to 0.2-0.27 m/s, stable
+# contact on a bin and a rigid cube, no reflex in 255 s. See docs/10_final_system.md.
+#
+# Overlay: load it AFTER each node's own parameter file, which keeps all other values:
+#   --params-file .../franka_teleop.yaml    --params-file .../teleop_final.yaml
+#   --params-file .../touch_to_franka.yaml  --params-file .../teleop_final.yaml
+#   --params-file .../touch_raw_driver.yaml --params-file .../teleop_final.yaml
+# Each node reads only its own section.
+
+franka_teleop:
+  ros__parameters:
+    workspace_half_size: [0.0, 0.0, 0.0]   # no box (the min_height floor of 0.10 m stays)
+    dynamics_factor: 0.15                  # 0.25 gave joint_velocity_discontinuity (speed1)
+    rate: 50.0                             # 100 Hz was noisier and less reliable (speed3/4)
+    state_rate: 100.0
+    max_speed: 0.5
+    max_accel: 2.0
+    impedance_max_offset: 0.02             # contact force bound ~ K * 0.02 + deadband
+    contact_force_limit: 15.0
+    gripper_enabled: true
+    admittance_mass: 3.0                   # > 0: second-order admittance on
+    admittance_damping: 50.0               # free motion
+    admittance_contact_damping: 2000.0     # in contact: stable on the rigid cube (cube1)
+    admittance_stiffness: 400.0
+    admittance_deadband: 5.0
+    admittance_contact_force: 3.0
+    admittance_velocity_comp: [75.0, 35.0, 50.0]
+    admittance_velocity_ff: 1.0            # hand-push (bilateral) demo: 0.0, with contact damping 300
+
+touch_to_franka:
+  ros__parameters:
+    walls_enabled: false
+    force_feedback_enabled: false          # Touch force = position-position coupling only
+    pp_enabled: true
+    buttons_enabled: true                  # button 1 clutch (double click latches), button 2 gripper
+    max_force: 1.5
+
+touch_raw_driver:
+  ros__parameters:
+    max_delta: 1600
+    rms_limit: 750.0
+    max_force: 1.5
+    force_damping: 1.0
