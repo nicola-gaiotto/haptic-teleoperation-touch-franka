@@ -130,24 +130,24 @@ commands.
 \begin{figure}[htbp]
   \centering
   \begin{tikzpicture}[
-      blk/.style={draw,rounded corners=2pt,align=left,font=\small,fill=gray!6,inner sep=5pt,text width=5.0cm},
+      blk/.style={draw,rounded corners=2pt,align=left,font=\small,fill=gray!6,inner sep=5pt,text width=4.6cm},
       hw/.style={draw,rounded corners=2pt,align=center,font=\small,fill=blue!6,minimum height=1cm,minimum width=2.2cm},
       lbl/.style={font=\scriptsize\ttfamily,align=left},
       >={Stealth[length=2mm]}]
     \node[hw] (touch) {Touch};
-    \node[blk,right=1.6cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
+    \node[blk,right=1.3cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
       exchange report 10 / 11\\
       mode: \code{position}, \code{float}, \code{force}\\
       gravity and friction feed-forward\\
       saturation, thermal protection};
-    \node[blk,right=1.2cm of ctl] (ros) {\textbf{ROS 2 executor}\\
+    \node[blk,right=1.0cm of ctl] (ros) {\textbf{ROS 2 executor}\\
       publish state at \SI{100}{\hertz}\\
       receive targets, mode, force\\
       parameter updates};
     \draw[<->] (touch) -- node[above,font=\scriptsize]{USB} (ctl);
     \draw[<->] (ctl) -- node[above,font=\scriptsize,align=center]{shared\\state} (ros);
-    \node[lbl,right=0.4cm of ros.north east,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd};
-    \node[lbl,below=0.25cm of out.south west,anchor=north west] {subscribes\\/touch/enable\\/touch/mode\\/touch/target\\/touch/force};
+    \node[lbl,below=0.35cm of ros.south west,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd};
+    \node[lbl,right=0.5cm of out.north east,anchor=north west] {subscribes\\/touch/enable\\/touch/mode\\/touch/target\\/touch/force};
   \end{tikzpicture}
   \caption{Structure of \code{touch\_raw\_driver}.}
   \label{fig:driver}

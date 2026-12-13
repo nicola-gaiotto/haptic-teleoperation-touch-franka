@@ -26,9 +26,9 @@ would otherwise print a line for each of the 50 targets per second.
       >={Stealth[length=2mm]}]
     \node[blk] (kb) {\code{teleop\_twist\_keyboard}\\\scriptsize standard ROS~2 node};
     \node[blk, below=of kb] (db) {\code{touch\_dashboard}\\\scriptsize arrow keys};
-    \node[blk, right=2.0cm of $(kb)!0.5!(db)$] (tt) {\code{twist\_to\_target}};
-    \node[blk, right=1.9cm of tt] (drv) {\code{touch\_raw\_driver}};
-    \node[hw, right=1.0cm of drv] (touch) {Touch};
+    \node[blk, right=1.6cm of $(kb)!0.5!(db)$] (tt) {\code{twist\_to\_target}};
+    \node[blk, right=1.7cm of tt] (drv) {\code{touch\_raw\_driver}};
+    \node[hw, right=0.8cm of drv,minimum width=1.6cm] (touch) {Touch};
     \draw[->] (kb.east) -- node[lbl,above,sloped]{/touch/cmd\_vel} (tt.west);
     \draw[->] (db.east) -- (tt.west);
     \draw[->] ([yshift=2.5mm]tt.east) -- node[lbl,above]{/touch/target} ([yshift=2.5mm]drv.west);
