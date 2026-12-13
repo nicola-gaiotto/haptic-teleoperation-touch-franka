@@ -30,6 +30,7 @@ def _import_driver():
     for n in ('Point', 'PoseStamped', 'Vector3Stamped'):
         setattr(sys.modules['geometry_msgs.msg'], n, object)
     sys.modules['sensor_msgs.msg'].JointState = object
+    sys.modules['sensor_msgs.msg'].Joy = object
     for n in ('Bool', 'Int32MultiArray', 'String'):
         setattr(sys.modules['std_msgs.msg'], n, object)
     from touch_raw_driver import touch_raw_driver

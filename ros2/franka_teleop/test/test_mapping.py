@@ -129,3 +129,42 @@ def test_coupling_force_damping_term():
     # inside the dead zone: no force, damping included
     assert coupling_force([0, 0, 0], [0, 0, 0.002], 30.0, 0.005, error_rate=[0, 0, 1.0],
                           damping=3.0) == [0.0, 0.0, 0.0]
+
+
+def test_stylus_buttons_double_click_latches_clutch():
+    from franka_teleop.mapping import StylusButtons
+    b = StylusButtons(double_click=0.3)
+    assert b.update([0, 0], 0.0) == (None, None)
+    assert b.update([1, 0], 1.0) == (True, None)     # click 1: engage
+    assert b.update([0, 0], 1.1) == (False, None)    # short click released
+    assert b.update([1, 0], 1.3) == (True, None)     # click 2 within 0.3 s -> latched
+    assert b.latched
+    assert b.update([0, 0], 1.4) == (None, None)     # release: stays engaged
+    assert b.update([0, 0], 5.0) == (None, None)
+    assert b.update([1, 0], 6.0) == (False, None)    # next press releases
+    assert not b.latched
+    assert b.update([0, 0], 6.1) == (None, None)     # its release: no event
+    assert b.update([1, 0], 6.2) == (True, None)     # normal hold again, no re-latch
+    assert not b.latched
+    assert b.update([0, 0], 8.0) == (False, None)
+
+
+def test_stylus_buttons_long_hold_then_quick_press_does_not_latch():
+    from franka_teleop.mapping import StylusButtons
+    b = StylusButtons(double_click=0.3)
+    b.update([0, 0], 0.0)
+    assert b.update([1, 0], 1.0) == (True, None)     # hold to move
+    assert b.update([0, 0], 3.0) == (False, None)    # long hold released
+    assert b.update([1, 0], 3.1) == (True, None)     # quick re-grab (ratchet): no latch
+    assert not b.latched
+    assert b.update([0, 0], 4.0) == (False, None)
+
+
+def test_stylus_buttons_no_latch_when_disabled():
+    from franka_teleop.mapping import StylusButtons
+    b = StylusButtons()                               # double_click 0 = off
+    b.update([0, 0], 0.0)
+    b.update([1, 0], 1.0); b.update([0, 0], 1.05)
+    assert b.update([1, 0], 1.1) == (True, None)
+    assert not b.latched
+    assert b.update([0, 0], 1.2) == (False, None)

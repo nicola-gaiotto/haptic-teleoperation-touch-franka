@@ -13,6 +13,7 @@ touch_base (x right, y forward, z up) has the same orientation as the FR3 base s
 operator in the lab (x right, y away, z up; measured 2026-11-02), so yaw_deg = 0 by default.
 """
 import math
+import time
 
 
 class ClutchMapping:
@@ -156,30 +157,71 @@ class StylusButtons:
     """Turns the raw stylus button states into clutch and gripper events.
 
     Clutch button: hold to move the robot (engage on press, release on release), so the
-    robot stops as soon as the operator lets go. Gripper button: each press toggles the
+    robot stops as soon as the operator lets go. A double click (second press within
+    double_click seconds of a short first click, itself no longer than double_click) latches
+    the clutch: it stays engaged after the button
+    is released, so the stylus can be left free (bilateral demo: push the robot by hand, the
+    stylus follows). The next press releases it. Gripper button: each press toggles the
     gripper between open and closed. update() returns (clutch, gripper): clutch is True or
-    False on a change of the clutch button and None otherwise; gripper is True (close) or
+    False on a change of the clutch state and None otherwise; gripper is True (close) or
     False (open) on a press of the gripper button and None otherwise.
     """
 
-    def __init__(self, clutch_index=0, gripper_index=1):
+    def __init__(self, clutch_index=0, gripper_index=1, double_click=0.0):
         self.clutch_index = int(clutch_index)
         self.gripper_index = int(gripper_index)
+        self.double_click = float(double_click)      # [s], 0 = no latch
         self._prev = None
         self.gripper_closed = False
+        self.latched = False
+        self._press_start = None       # time of the current/last clutch press
+        self._click_end = None         # release time of the last short click
+        self._ignore_release = False
 
     @staticmethod
     def _get(buttons, i):
         return bool(buttons[i]) if 0 <= i < len(buttons) else False
 
-    def update(self, buttons):
+    def unlatch(self):
+        """Forget the latch (call when the clutch is released for another reason)."""
+        self.latched = False
+
+    def _clutch_event(self, clutch, now):
+        if clutch == self._prev[0]:
+            return None
+        if clutch:                                   # press
+            if self.latched:                         # press while latched -> release
+                self.latched = False
+                self._ignore_release = True
+                self._click_end = None
+                return False
+            if (self.double_click > 0.0 and self._click_end is not None and
+                    now - self._click_end <= self.double_click):
+                self.latched = True
+                self._click_end = None
+            self._press_start = now
+            return True
+        # release
+        if self.latched or self._ignore_release:     # latched, or the press that unlatched
+            self._ignore_release = False
+            return None
+        short = (self._press_start is not None and
+                 now - self._press_start <= self.double_click)
+        self._click_end = now if short else None     # a long hold never starts a latch
+        return False
+
+    def update(self, buttons, now=None):
+        if now is None:
+            now = time.monotonic()
         clutch = self._get(buttons, self.clutch_index)
         grip = self._get(buttons, self.gripper_index)
         if self._prev is None:
             # First message: report a held clutch, never toggle the gripper.
             self._prev = (clutch, grip)
+            if clutch:
+                self._press_start = now
             return (True if clutch else None), None
-        clutch_event = clutch if clutch != self._prev[0] else None
+        clutch_event = self._clutch_event(clutch, now)
         grip_event = None
         if grip and not self._prev[1]:
             self.gripper_closed = not self.gripper_closed

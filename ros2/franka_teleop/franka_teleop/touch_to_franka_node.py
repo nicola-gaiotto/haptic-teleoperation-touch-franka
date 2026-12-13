@@ -28,6 +28,8 @@ Topics:
   publishes   /franka/cmd_vel    geometry_msgs/Twist (zero, once, on release)
   publishes   /touch_to_franka/status  std_msgs/String  'released' or 'engaged'
   subscribes  /franka/workspace_centre  geometry_msgs/Point (centre of the franka_teleop box)
+  subscribes  /franka/status     std_msgs/String: robot ERROR, or enabled -> disabled, releases
+                                 the clutch (also a latched one)
   publishes   /touch/force       geometry_msgs/Vector3Stamped, virtual walls (if walls_enabled)
 
 Virtual walls (walls_enabled): while engaged, if the target leaves the franka_teleop box
@@ -64,7 +66,7 @@ class TouchToFranka(Node):
         super().__init__('touch_to_franka')
         self.declare_parameter('scale', 1.0)
         self.declare_parameter('yaw_deg', 0.0)
-        self.declare_parameter('rate', 50.0)
+        self.declare_parameter('rate', 100.0)
         self.declare_parameter('touch_timeout', 0.1)
         self.declare_parameter('franka_timeout', 0.5)
         self.declare_parameter('clutch_topic', '/touch_to_franka/clutch')
@@ -83,13 +85,13 @@ class TouchToFranka(Node):
         self.declare_parameter('wrench_timeout', 0.1)         # [s]
         # Position-position coupling (tutor 2026-11-24): F = k * (robot - target) at the stylus
         self.declare_parameter('pp_enabled', False)
-        self.declare_parameter('pp_stiffness', 50.0)          # [N/m] at the stylus
-        self.declare_parameter('pp_deadband', 0.005)          # [m] tracking error, robot side
+        self.declare_parameter('pp_stiffness', 100.0)         # [N/m] at the stylus
+        self.declare_parameter('pp_deadband', 0.003)          # [m] tracking error, robot side
         self.declare_parameter('pp_timeout', 0.05)            # [s] max age of /franka/pose
         # Damping on the tracking-error rate [N s/m at the stylus] (0 = off), 2026-12-01:
         # F = pp_stiffness * e + pp_damping * de/dt (Pagliara et al. 2024/2025).
-        self.declare_parameter('pp_damping', 0.0)
-        self.declare_parameter('pp_rate_filter_tau', 0.05)    # [s] low-pass of de/dt
+        self.declare_parameter('pp_damping', 1.5)
+        self.declare_parameter('pp_rate_filter_tau', 0.02)    # [s] low-pass of de/dt
         # Low-pass on the target from the stylus [s] (0 = off), 2026-12-01: Omarali et al.
         # (TAROS 2019) filter the Touch position, Pagliara et al. 2025 use a 2 Hz tremor
         # filter. Each 0.01 s of time constant adds about 0.01 s of lag.
@@ -99,6 +101,9 @@ class TouchToFranka(Node):
         self.declare_parameter('buttons_enabled', False)
         self.declare_parameter('clutch_button', 0)            # 0 = button 1, near the tip
         self.declare_parameter('gripper_button', 1)
+        # Double click on the clutch button latches the clutch until the next press [s]
+        # (0 = off). For the bilateral demo: stylus left free, robot pushed by hand.
+        self.declare_parameter('clutch_double_click', 0.3)
         self.declare_parameter('gripper_topic', '/franka/gripper')
 
         self._map = ClutchMapping(float(self.get_parameter('scale').value),
@@ -130,15 +135,22 @@ class TouchToFranka(Node):
         self.create_subscription(Point, '/franka/workspace_centre', self._on_centre, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force', 10)
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
+        # Robot stopped (reflex) or disabled while engaged -> release, so a latched clutch
+        # does not keep pulling the stylus towards a robot that no longer moves.
+        self._franka_status = None
+        self.create_subscription(String, '/franka/status', self._on_franka_status, 10)
         self._buttons = None
         if bool(self.get_parameter('buttons_enabled').value):
-            self._buttons = StylusButtons(int(self.get_parameter('clutch_button').value),
-                                          int(self.get_parameter('gripper_button').value))
+            self._buttons = StylusButtons(
+                int(self.get_parameter('clutch_button').value),
+                int(self.get_parameter('gripper_button').value),
+                float(self.get_parameter('clutch_double_click').value))
             self._pub_gripper = self.create_publisher(
                 Bool, str(self.get_parameter('gripper_topic').value), 10)
             self.create_subscription(Joy, '/touch/buttons', self._on_buttons, 10)
             self.get_logger().info(
                 f'Stylus buttons: hold button {self._buttons.clutch_index + 1} to move the robot, '
+                f'double-click it to keep the clutch engaged until the next press, '
                 f'press button {self._buttons.gripper_index + 1} to close/open the gripper.')
         self.create_timer(1.0 / float(self.get_parameter('rate').value), self._on_timer)
         self.create_timer(0.2, self._publish_status)
@@ -248,16 +260,32 @@ class TouchToFranka(Node):
         elif not msg.data and self._map.engaged:
             self._release('clutch released')
 
+    def _on_franka_status(self, msg):
+        prev, self._franka_status = self._franka_status, msg.data
+        if not self._map.engaged:
+            return
+        if msg.data.startswith('ERROR'):
+            self._release('robot error: ' + msg.data[len('ERROR: '):][:80])
+        elif prev == 'enabled' and msg.data == 'disabled':
+            self._release('robot disabled')
+
     def _on_buttons(self, msg):
-        clutch, grip = self._buttons.update(list(msg.buttons))
+        clutch, grip = self._buttons.update(list(msg.buttons), time.monotonic())
         if clutch is not None:
             self._on_clutch(Bool(data=clutch))
+            if clutch and not self._map.engaged:
+                self._buttons.unlatch()            # engage refused: no latch either
+            elif clutch and self._buttons.latched:
+                self.get_logger().info('Clutch LATCHED: stays engaged with the stylus free. '
+                                       'Press the clutch button again to release.')
         if grip is not None:
             self._pub_gripper.publish(Bool(data=grip))
             self.get_logger().info('Gripper: ' + ('CLOSE' if grip else 'OPEN'))
 
     def _release(self, reason):
         self._map.release()
+        if self._buttons is not None:
+            self._buttons.unlatch()
         self._ff.reset()
         self._ff_force = [0.0, 0.0, 0.0]
         if (bool(self.get_parameter('walls_enabled').value) or

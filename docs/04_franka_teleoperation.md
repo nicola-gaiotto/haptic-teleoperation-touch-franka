@@ -155,9 +155,6 @@ python -m franka_teleop.franka_teleop_node --ros-args \
 - Scripted check of the node logic against franky-sim (10 cm/s requested upwards for 8 s):
   speed limited to 2 cm/s, stop at the workspace box limit (+10.1 cm).
 
-## Next steps
+## Next step
 
-1. Real robot: read-only connection, 2 cm relative move, velocity along each axis, then
-   `franka_teleop` with the keyboard — always with the tutor present.
-2. Touch → Franka in position (scaling, frames, clutch): done on the real FR3, see
-   [05_touch_to_franka.md](05_touch_to_franka.md).
+Touch → Franka in position (scaling, frames, clutch): [05_touch_to_franka.md](05_touch_to_franka.md).

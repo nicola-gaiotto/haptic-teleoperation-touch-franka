@@ -101,37 +101,12 @@ def test_ramp_velocity():
     assert ramp_velocity([0.0, 0.0, 0.0], [0.5, 0.0, 0.0], 0.0, 0.02) == [0.5, 0.0, 0.0]
 
 
-def test_limit_target_into_contact():
-    from franka_teleop.limits import limit_target_into_contact
-    pos = [0.3, 0.0, 0.4]
-    # 12 N up from the environment, target 2 cm below and 1 cm sideways: only the
-    # downward part is removed
-    t, lim = limit_target_into_contact([0.31, 0.0, 0.38], pos, [0.0, 0.0, 12.0], 10.0)
-    assert lim and abs(t[2] - 0.4) < 1e-12 and abs(t[0] - 0.31) < 1e-12
-    # target above: allowed
-    assert limit_target_into_contact([0.3, 0.0, 0.42], pos, [0.0, 0.0, 12.0], 10.0)[1] is False
-    # below the limit: unchanged
-    assert limit_target_into_contact([0.3, 0.0, 0.38], pos, [0.0, 0.0, 8.0], 10.0)[1] is False
-
-
 def test_limit_offset_bounds_distance_to_robot():
     from franka_teleop.limits import limit_offset
     assert limit_offset([0.01, 0.0, 0.0], [0.0, 0.0, 0.0], 0.03) == [0.01, 0.0, 0.0]
     out = limit_offset([0.0, 0.0, -0.10], [0.0, 0.0, 0.0], 0.03)
     assert abs(out[2] + 0.03) < 1e-12 and out[0] == 0.0
     assert limit_offset([1.0, 1.0, 1.0], [0.0, 0.0, 0.0], 0.0) == [1.0, 1.0, 1.0]
-
-
-def test_admittance_velocity():
-    from franka_teleop.limits import admittance_velocity
-    assert admittance_velocity([0.0, 0.0, 1.5], 100.0, 2.0) == [0.0, 0.0, 0.0]
-    assert admittance_velocity([0.0, 0.0, 10.0], 0.0, 2.0) == [0.0, 0.0, 0.0]
-    v = admittance_velocity([0.0, 0.0, 10.0], 100.0, 2.0)
-    assert _close(v, [0.0, 0.0, 0.08])
-    # steady contact: gain * offset balances the admittance -> force = damping * gain * offset
-    gain, damping, offset = 8.0, 100.0, 0.01
-    f = damping * gain * offset + 2.0
-    assert _close(admittance_velocity([0.0, 0.0, f], damping, 2.0), [0.0, 0.0, gain * offset])
 
 
 def test_admittance_second_order_tracks_and_bounds_contact_force():

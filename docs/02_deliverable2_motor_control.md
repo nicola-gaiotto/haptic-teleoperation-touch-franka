@@ -84,7 +84,7 @@ Safety features: [safety.md](safety.md).
    Verified: inkwell position (0.000, 0.088, −0.066) m as in Deliverable 1; a target
    at x = +0.05 m moves the stylus 5 cm to the right.
 
-## 5. Gravity compensation (in progress)
+## 5. Gravity compensation (partial)
 
 Without compensation the arm falls when released and the controller relies only on
 the integral term. A physical model (sines/cosines of the joint angles) was identified
