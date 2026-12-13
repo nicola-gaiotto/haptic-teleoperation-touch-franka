@@ -44,6 +44,8 @@ franka_teleop:
     admittance_stiffness: 400.0    # [N/m] K of the second-order admittance
     admittance_max_jerk: 100.0     # [m/s^3] jerk limit of x_r (0 = off)
     admittance_tracking_gain: 2.0  # [1/s] robot pulled to x_r: v = v_r + gain (x_r - x)
+    admittance_velocity_ff: 0.0    # 0-1: free damping acts on (v - v_target), removes the D/K lag (0.125 s) and the K*offset/D speed cap
+    admittance_ff_filter_tau: 0.03 # [s] low-pass of the target velocity
     admittance_contact_damping: 0.0  # [N s/m] D in contact (0 = same as admittance_damping)
     admittance_contact_force: 2.0  # [N] force beyond the dead band at which D is fully the contact D
     admittance_velocity_comp: [0.0, 0.0, 0.0]  # [N s/m] F_ext - B v before the admittance (lab 2026-12-01: ~[75, 35, 50])

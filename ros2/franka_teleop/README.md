@@ -4,11 +4,19 @@ Keyboard and Touch teleoperation of the Franka Research 3 through [franky](https
 The keyboard (`teleop_twist_keyboard`) publishes `geometry_msgs/Twist` on `/franka/cmd_vel`;
 the node turns each command into a short Cartesian velocity motion (linear only, orientation fixed).
 
+Final configuration of the Touch teleoperation (admittance, Touch force, buttons):
+[config/teleop_final.yaml](config/teleop_final.yaml), described with the lab commands and
+results in [docs/10_final_system.md](../../docs/10_final_system.md).
+
 ## Safety behaviour
 - Starts **disabled**: nothing moves until `true` is published on `/franka/enable`.
-- Speed limited to `max_speed` (default 2 cm/s); franky dynamics factor 5 %.
-- Workspace box of ±10 cm around the pose at enable time (outward motion blocked).
+- Speed limited to `max_speed` and franky `dynamics_factor` (defaults 2 cm/s and 5 %, for
+  first tests; final configuration 0.5 m/s and 15 %).
+- Optional workspace box around the pose at enable time (`workspace_half_size`, off in the
+  final configuration) and a table floor `min_height` (0.10 m in the base frame).
 - Each command is a 150 ms motion: if commands stop, the robot stops by itself.
+- Contact: second-order admittance on the FR3 external force estimate (`admittance_*`) and a
+  hard `contact_force_limit`.
 - Any robot error disables the node; recovery only through `/franka/recover`.
 
 ## Install
@@ -50,28 +58,31 @@ Keys (operator's view, rotated into the base frame by `operator_yaw_deg`, 90° i
 |---|---|---|
 | `/franka/cmd_vel` | `geometry_msgs/Twist` (in) | velocity command, operator frame |
 | `/franka/target` | `geometry_msgs/Point` (in) | position target, base frame (from `touch_to_franka`) |
+| `/franka/gripper` | `std_msgs/Bool` (in) | `true` close (grasp), `false` open (`gripper_enabled`) |
 | `/franka/enable` | `std_msgs/Bool` (in) | allow motion (starts disabled) |
 | `/franka/pose` | `geometry_msgs/PoseStamped` (out) | end-effector pose in `fr3_link0` |
 | `/franka/status` | `std_msgs/String` (out) | `disabled`, `enabled` or `ERROR: ...` |
+| `/franka/wrench_ext` | `geometry_msgs/WrenchStamped` (out) | external force estimate (O_F_ext_hat_K) |
+| `/franka/reference` | `geometry_msgs/Point` (out) | position commanded by franky (O_T_EE_c) |
 | `/franka/recover` | `std_srvs/Trigger` | clear robot errors (node must be disabled) |
 
 Parameters: [config/franka_teleop.yaml](config/franka_teleop.yaml).
 
-## Touch -> Franka (position, node `touch_to_franka`)
-Status: working on the real FR3 in the lab (2026-11-17), up to 5 cm/s; lab commands and
-results in [docs/05_touch_to_franka.md](../../docs/05_touch_to_franka.md).
+## Touch -> Franka (node `touch_to_franka`)
 
 ```
-touch_raw_driver --/touch/pose--> touch_to_franka --/franka/target--> franka_teleop --> FR3
+touch_raw_driver --/touch/pose, /touch/buttons--> touch_to_franka --/franka/target--> franka_teleop --> FR3
+                 <--/touch/force-----------------                  <--/franka/pose---
 p_target = p_franka0 + scale * (p_touch - p_touch0)
 ```
-- `franka_teleop` turns the target into a velocity, `v = position_gain * (target - position)`,
-  with the same speed limit, workspace box (the target is clipped to it) and timeout.
-- Clutch on `/touch_to_franka/clutch` (`std_msgs/Bool`): `true` stores the two origins (no jump),
-  `false` stops the robot at once so that the stylus can be repositioned. The clutch is released
-  automatically if `/touch/pose` stops.
-- `touch_base` and the FR3 base have the same orientation in the lab (x right, y away, z up),
-  so `yaw_deg = 0`. Parameters: [config/touch_to_franka.yaml](config/touch_to_franka.yaml).
+- Clutch: stylus button 1 held (`buttons_enabled`), or `/touch_to_franka/clutch`
+  (`std_msgs/Bool`). Engaging stores both origins, so the robot never jumps; releasing stops
+  the robot. A double click latches the clutch until the next press. The clutch is released
+  automatically if `/touch/pose` stops or the robot reports an error.
+- Button 2 toggles the gripper (`/franka/gripper`).
+- Touch force (`pp_enabled`): `F = K e + D de/dt` on the robot–stylus position error.
+- `touch_base` and the FR3 base have the same orientation in the lab (x right, y away,
+  z up), so `yaw_deg = 0`. Parameters: [config/touch_to_franka.yaml](config/touch_to_franka.yaml).
 
 Simulation at home (each block in its own terminal, after sourcing ROS 2 and the workspace):
 ```bash

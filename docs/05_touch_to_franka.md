@@ -127,6 +127,6 @@ Observations:
 
 ## Next steps
 
-1. Stylus buttons as clutch (now a topic) and for the gripper.
-2. Force feedback Franka → Touch ("other way"): first virtual walls at the box limits on the
-   Touch, then the external force estimated by the FR3, scaled, on the Touch.
+Stylus buttons as clutch and gripper: [08](08_pick_and_place.md). Force feedback Franka → Touch:
+[06](06_force_feedback.md), then [07](07_low_latency.md) and [09](09_admittance_contact.md).
+Final system: [10](10_final_system.md).

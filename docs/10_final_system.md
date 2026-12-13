@@ -1,0 +1,194 @@
+# Step 10 — Final system and results
+
+**Status (lab, 2026-12-07):** bilateral teleoperation of the FR3 with the Touch works end to
+end: the robot follows the stylus with about 60–70 ms of delay, contacts with a bin and a
+rigid cube are stable, the operator feels the contact on the stylus (up to 1.5 N), the
+stylus buttons work as clutch and gripper toggle, and pushing the robot by hand moves the
+stylus. The demo video was recorded with this configuration (255 s, no robot fault).
+
+## How it works
+
+```
+Touch --/touch/pose--> touch_to_franka --/franka/target--> franka_teleop --franky--> FR3
+  ^                          |   ^                              |
+  +-------/touch/force-------+   +-----------/franka/pose-------+
+```
+
+- **Robot side (`franka_teleop`, 50 Hz).** A second-order admittance gives a reference
+  `x_r` that follows `M a + D v + K (x_r − x_target) = f_ext`, where `f_ext` is the external
+  force estimated by the FR3 from its joint torque sensors (no wrist F/T sensor). The robot
+  tracks `x_r` with franky Cartesian velocity motions. In free motion the stylus velocity is
+  fed forward (`D v_target`), so the robot does not lag by `D/K`. When a contact force is
+  detected the damping rises from 50 to 2000 N s/m, which keeps contact with rigid objects
+  stable. Details and the approaches that did not work: [docs/09](09_admittance_contact.md).
+- **Touch side (`touch_to_franka`, 100 Hz).** The force on the stylus is a spring-damper on
+  the robot–stylus position error, `F = K e + D de/dt` (K 100 N/m, D 1.5 N s/m, 3 mm dead
+  band, at most 1.5 N). In contact the robot stops while the stylus moves on, so the operator
+  feels the object; when the robot is pushed by hand the stylus is pulled along.
+- **Buttons.** Button 1 (near the tip) held = clutch: the robot moves only while it is held,
+  so the stylus can be repositioned. A quick double click latches the clutch with the stylus
+  free (hand-push demo); the next press releases it. Button 2 opens and closes the gripper.
+  The clutch is also released automatically when the robot reports an error.
+
+The scheme follows Pagliara et al. (admittance on the robot, impedance on the position error
+for the master device), with the joint-torque force estimate in place of their wrist F/T
+sensor; see [references](references.md).
+
+## Final configuration
+
+All values are in [`teleop_final.yaml`](../ros2/franka_teleop/config/teleop_final.yaml), an
+overlay loaded after each node's own parameter file. The main ones:
+
+| Node | Parameter | Value | Why (recording) |
+|---|---|---|---|
+| franka_teleop | `admittance_mass`, `admittance_stiffness`, `admittance_damping` | 3 kg, 400 N/m, 50 N s/m | free-motion feel and contact bound (adm6, 2026-12-01) |
+| franka_teleop | `admittance_contact_damping` | 2000 N s/m | 300 bounced on the rigid cube up to 31 N and triggered a reflex (tforce2); 2000: steady 9–12 N (cube1) |
+| franka_teleop | `admittance_velocity_ff` | 1.0 | delay 100–150 → 70 ms (speed2) |
+| franka_teleop | `admittance_velocity_comp` | [75, 35, 50] N s/m | velocity error of the force estimate (adm4d) |
+| franka_teleop | `dynamics_factor`, `rate`, `max_speed`, `max_accel` | 0.15, 50 Hz, 0.5 m/s, 2 m/s² | faster settings caused reflexes (see trade-off below) |
+| franka_teleop | `workspace_half_size` | off | asked by the tutor; the 0.10 m table floor stays |
+| touch_to_franka | `pp_stiffness`, `pp_damping`, `pp_deadband`, `rate` | 100 N/m, 1.5 N s/m, 3 mm, 100 Hz | no stylus tremble (bil3) |
+| touch_to_franka / driver | `max_force`, `max_delta`, `rms_limit` | 1.5 N, 1600, 750 | more force in contact (tforce2: 1.5 N reached) |
+
+For the hand-push (bilateral) demo use `admittance_velocity_ff:=0.0` and
+`admittance_contact_damping:=300.0`: with 2000 the robot yields only about 1 cm/s to a push,
+the force reaches 30 N and the FR3 stops with a Cartesian reflex (cube1).
+
+## Running it (lab PC)
+
+Lab PC: Ubuntu with the PREEMPT_RT kernel, ROS 2 Humble, franky 1.1.1 in the conda
+environment `franky_env`, workspace `~/franka_ws` (setup in [docs/05](05_touch_to_franka.md)).
+The Touch nodes run with the system Python, `franka_teleop` with the conda Python.
+Keep the emergency stop at hand.
+
+```bash
+# Terminal 1: Touch driver
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run touch_raw_driver touch_raw_driver --ros-args \
+  --params-file ~/franka_ws/install/touch_raw_driver/share/touch_raw_driver/config/touch_raw_driver.yaml \
+  --params-file $CFG/teleop_final.yaml
+```
+
+```bash
+# Terminal 2: Touch motors on, force mode
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/mode std_msgs/msg/String "{data: force}"
+```
+
+```bash
+# Terminal 3: robot node (goes to the ready pose, then waits disabled)
+source /opt/ros/humble/setup.bash
+conda activate franky_env && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+python -m franka_teleop.franka_teleop_node --ros-args \
+  --params-file $CFG/franka_teleop.yaml --params-file $CFG/teleop_final.yaml \
+  -p robot_ip:=172.16.0.2 -p go_home:=true
+```
+
+```bash
+# Terminal 4: Touch -> robot mapping and Touch force
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run franka_teleop touch_to_franka --ros-args \
+  --params-file $CFG/touch_to_franka.yaml --params-file $CFG/teleop_final.yaml
+```
+
+```bash
+# Terminal 5: enable the robot (then hold button 1 to move); disable at the end
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: false}"
+```
+
+Optional recording, for `tools/analysis/final_tracking_figures.py`:
+
+```bash
+ros2 bag record -o run_$(date +%H%M) /touch/pose /touch/buttons /franka/target /franka/pose \
+  /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd
+```
+
+If `ros2` commands hang after crashes, stop every ROS process and remove the stale Fast DDS
+locks: `rm -f /dev/shm/fastrtps_* /dev/shm/sem.fastrtps_*`.
+
+## Results
+
+### Free-motion tracking (video_1709, final configuration)
+
+Free motion only (button held, |F_ext| < 5 N), 33 s in 17 segments, stylus up to 0.20 m/s.
+Figures made with
+`python3 tools/analysis/final_tracking_figures.py video_1709 docs/media/`.
+
+| Quantity | Value |
+|---|---|
+| Delay robot vs stylus (x / y / z) | 60 / 60 / 60 ms |
+| RMS error (x / y / z) | 2.8 / 3.2 / 3.0 mm |
+| 3D error: RMS / 95th percentile / max | 5.2 / 9.6 / 14.3 mm |
+| Error vs stylus speed | 43 ms × speed + 1.0 mm |
+
+The same configuration with faster motion (speed2_1632, up to 0.27 m/s, 16.5 s): delay
+70 ms, 3D RMS 9.0 mm, 95th percentile 15.6 mm. The error grows with speed, so most of it
+comes from the delay.
+
+![Tracking](media/final_A_tracking_timeseries.png)
+
+![Delay and error vs speed](media/final_B_delay_error_vs_speed.png)
+
+![Error distribution](media/final_C_error_hist.png)
+
+### Other measurements (2026-12-07)
+
+| Recording | Test | Result (measured) |
+|---|---|---|
+| speed2_1632 | 36 clutch releases while moving | robot glides 3–8 mm and stops, no reflex |
+| speed2_1632 | 8 contacts on a bin | steady 6.3 N, peak 15.8 N |
+| cube1_1205 | contacts on a rigid cube (≈ 12000 N/m), contact damping 2000 | steady 9–12 N, no bounce |
+| tforce2_1150 | same cube, contact damping 300 | bounce 15 → 31 N at about 3 Hz, collision reflex |
+| tforce2_1150 | Touch force in contact | 1.5 N reached (robot 11–14 N), stable |
+| latch1_1144 | double click, 8 hand pushes (13–22 N) | stylus follows 91–99 % of the robot motion |
+| bil3_1130 | hand pushes, stylus free | stylus follows 92–97 %, no tremble |
+| video_1709 | 255 s demo: tracking, 22 clutch presses, pick and place | no robot fault; 4 gripper commands; external force at most 7.9 N |
+
+## Speed versus smoothness
+
+After speed2, more reactive settings were tried to reduce the error further (2026-12-07).
+Free-motion numbers, measured as above:
+
+| Recording | Change from the final configuration | Delay | 3D RMS | Robot behaviour |
+|---|---|---|---|---|
+| speed2_1632 | (final) | 70 ms | 9.0 mm | smooth, no reflex |
+| speed1_1601 | `dynamics_factor` 0.25, `max_accel` 3 | 60–80 ms | – | `joint_velocity_discontinuity` reflex 0.1 s after a press from rest |
+| speed3_1647 | `rate` 100 Hz, mass 1.5, tracking gain 5, ff filter 0.01 s | 40 ms | 4.8 mm | no reflex in 141 s, but audibly noisier, mostly left–right |
+| speed4_1652 | as speed3, tracking gain 3 | – | – | jerky; reflex 0.1 s after a release while moving up at 0.13 m/s |
+| speed5_1658 | as speed3 at 50 Hz | – | – | still jerky along x (little motion recorded) |
+| speed6_1703 | mass 2.5, tracking gain 4, ff filter 0.015 s | 50–60 ms | 6.7 mm | more vibration above 25 Hz; reflex at 0.14 m/s mid-motion |
+
+Every setting that made the reference react faster also passed more of the stylus and
+force-estimate noise to the robot, and three of them ended with a
+`cartesian_motion_generator_joint_velocity_discontinuity` reflex. The final configuration
+keeps the version that never stopped.
+
+**Hypothesis (not measured directly):** the limit comes from the command interface: a new
+franky Cartesian velocity motion is sent from Python every 20 ms, and the larger the change
+between two commands, the more likely the FR3 motion generator sees a discontinuity.
+
+## Limitations and future work
+
+- **Faster, smoother tracking.** A controller running in C++ at 1 kHz on libfranka (for
+  example through panda-py or the CRISP controllers) would allow a true Cartesian impedance
+  and faster tracking without these reflexes. It needs new software on the lab PC, so it is
+  left as future work; this project stays on franky as agreed with the tutor.
+- **Force sensing.** The contact force comes from the joint-torque estimate, with a
+  velocity-dependent error of a few newtons (compensated, 5 N dead band). A wrist F/T sensor
+  would allow lower contact forces and a finer force on the stylus.
+- **Touch force.** The rendered force is limited to 1.5 N by the motor thermal limits
+  (device specification: 3.3 N peak, 0.88 N continuous).
+- **Orientation.** Only the position is teleoperated; the stylus orientation is not used.
+- **Occasional reflex.** A few `joint_velocity_discontinuity` reflexes in earlier sessions
+  have no identified cause; after one, recover with the node disabled and restart from the
+  ready pose.

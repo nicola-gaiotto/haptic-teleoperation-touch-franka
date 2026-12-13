@@ -119,4 +119,5 @@ damping term, computed from 50 Hz samples and filtered with τ 0.05 s, comes too
 python -m franka_teleop.franka_teleop_node --ros-args --params-file ~/franka_ws/install/franka_teleop/share/franka_teleop/config/franka_teleop.yaml -p robot_ip:=172.16.0.2 -p "workspace_half_size:=[0.0, 0.0, 0.0]" -p dynamics_factor:=0.15 -p rate:=50.0 -p state_rate:=100.0 -p max_speed:=0.15 -p max_accel:=2.0 -p impedance_max_offset:=0.02 -p contact_force_limit:=15.0 -p gripper_enabled:=true -p admittance_mass:=3.0 -p admittance_damping:=50.0 -p admittance_contact_damping:=300.0 -p admittance_stiffness:=400.0 -p admittance_deadband:=5.0 -p admittance_contact_force:=3.0 -p "admittance_velocity_comp:=[75.0, 35.0, 50.0]"
 ```
 
-The rosbags (2026-11-30 and 2026-12-01) are kept outside the repository.
+The rosbags (2026-11-30 and 2026-12-01) are kept outside the repository. The final
+configuration (contact damping 2000, velocity feed-forward) is in [docs/10](10_final_system.md).

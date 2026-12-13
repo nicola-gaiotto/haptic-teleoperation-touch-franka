@@ -3,28 +3,58 @@
 All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-13 - Bilateral teleoperation of the FR3, final configuration
+### Added
+- `ros2/franka_teleop/config/teleop_final.yaml`: final configuration of `franka_teleop`,
+  `touch_to_franka` and `touch_raw_driver` (lab 2026-12-07, used for the demo video), loaded
+  as an overlay after each node's own parameter file.
+- docs/10: final system, how to run it, measured results (video_1709: delay 60 ms, 5.2 mm
+  RMS at up to 0.2 m/s; speed2_1632: 70 ms, 9.0 mm at up to 0.27 m/s), the speed versus
+  smoothness trade-off (speed1-speed6) and limitations.
+- `tools/analysis/final_tracking_figures.py`: free-motion tracking figures and numbers from a
+  rosbag, without ROS.
+### Changed
+- README rewritten for the final system (FR3, architecture, results, status of every step);
+  `ros2/franka_teleop/README.md` and docs/references.md updated (control papers, franky).
+- touch_to_franka and franka_teleop changes from the lab of 2026-12-07:
+  - franka_teleop: `admittance_velocity_ff` (0-1, default 0): velocity feed-forward in the
+    admittance, the free-motion damping acts on (v - v_target). Removes the D/K lag (0.125 s)
+    and the K x max_offset / D speed cap (0.16 m/s). Offline sim (1 Hz, 5 cm sinusoid):
+    delay 240 -> 80 ms with max_speed 0.5 and dynamics_factor 0.25; raising only the speed
+    limits changes nothing without it.
+  - touch_to_franka: releases the clutch when franka_teleop reports an error or goes from
+    enabled to disabled (lab 2026-12-07, cube1_1205: after a Cartesian reflex the latched
+    clutch kept the free stylus on its spring to a stopped robot and it oscillated at ~2.5 Hz).
+  - franka_teleop: enabling with a lost robot connection logs an error instead of crashing
+    the node (lab 2026-12-07: `RuntimeError: Net Exception` in `_on_enable`).
+  - touch_raw_driver: HARD_MAX_DELTA 1000 -> 1600 so the Touch can render more than 1 N in
+    contact (latch1_1144: motors 2/3 saturated at 1000 for ~30 % of the contact time). Defaults
+    unchanged (max_delta 600, max_force 1.0); rms_limit still caps the average command.
+  - touch_to_franka: double click on stylus button 1 latches the clutch (`clutch_double_click`
+    0.3 s, 0 = off): the robot stays coupled with the stylus left free, so pushing the robot by
+    hand moves the stylus without any terminal command. The next press releases. Only a short
+    first click (<= 0.3 s) counts, so a quick re-grab after a long hold never latches.
+  - touch_to_franka: new defaults from the bilateral test of 2026-12-07 (robot pushed by hand,
+    stylus follows): `rate` 100 Hz (Touch force updated at the /franka/pose rate),
+    `pp_stiffness` 100 N/m, `pp_deadband` 3 mm, `pp_damping` 1.5 N s/m, `pp_rate_filter_tau`
+    0.02 s. Stylus tremble at 3-8 Hz 3x lower than with 150 N/m at 50 Hz (docs/09).
+### Removed
+- `docs/repository_workflow.md` (personal git notes) and `docs/media/README.md` (list of
+  media that were never added).
 
-- touch_to_franka: double click on stylus button 1 latches the clutch (`clutch_double_click`
-  0.3 s, 0 = off): the robot stays coupled with the stylus left free, so pushing the robot by
-  hand moves the stylus without any terminal command. The next press releases. Only a short
-  first click (<= 0.3 s) counts, so a quick re-grab after a long hold never latches.
-- touch_to_franka: new defaults from the bilateral test of 2026-12-07 (robot pushed by hand,
-  stylus follows): `rate` 100 Hz (Touch force updated at the /franka/pose rate),
-  `pp_stiffness` 100 N/m, `pp_deadband` 3 mm, `pp_damping` 1.5 N s/m, `pp_rate_filter_tau`
-  0.02 s. Stylus tremble at 3-8 Hz 3x lower than with 150 N/m at 50 Hz (docs/09).
+## [0.4.0] - 2026-12-01 - Touch -> FR3 teleoperation, force feedback, compliant contact
+### Changed
 - Removed approaches that did not work in the lab (still in the git history; results in
   docs/09): `control_mode` position and impedance (franky pose and impedance motions),
   `cartesian_impedance` (libfranka internal Cartesian impedance), the first-order admittance,
   `/franka/desired`. `admittance_mass` > 0 now selects the admittance, otherwise the plain
   position loop; `admittance_damping` default 50 N s/m.
 - docs/09: contact handling with the second-order admittance, lab results.
-
 - franka_teleop: on clutch release the second-order admittance stops without its spring
   (stiffness 0), so the robot glides to rest instead of overshooting the release point and
   coming back (lab 2026-12-01, adm7_1607: 3-6 mm bounce on releases above 0.08 m/s).
 ### Added
-- Second-order admittance and pp damping (2026-12-01, untested on the robot), after the
+- Second-order admittance and pp damping (2026-12-01, tested in the lab in adm4-adm8), after the
   literature check (Omarali et al. TAROS 2019, Touch -> Panda velocity interface with a
   damping term and jerk limits; Pagliara et al. CASE 2024 / 2025, admittance M-D-K and a
   stiffness + damping force on the Touch). `franka_teleop` `admittance_mass` > 0:
@@ -95,9 +125,6 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
   was needed. Pushing the robot by hand above 30 N triggers the collision reflex.
 - A force-feedback episode oscillated (about 1 Hz) without Touch damping; with 3 N s/m damping
   and the 2 N dead zone no sustained oscillation was seen.
-### Planned
-- Stylus orientation in `/touch/pose`.
-- Stylus buttons (gripper, clutch) for the Franka teleoperation.
 
 ## [0.3.0] - 2026-10-28 - Keyboard teleoperation and GUI (validated by the tutor)
 ### Added

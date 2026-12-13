@@ -28,6 +28,8 @@ Topics:
   publishes   /franka/cmd_vel    geometry_msgs/Twist (zero, once, on release)
   publishes   /touch_to_franka/status  std_msgs/String  'released' or 'engaged'
   subscribes  /franka/workspace_centre  geometry_msgs/Point (centre of the franka_teleop box)
+  subscribes  /franka/status     std_msgs/String: robot ERROR, or enabled -> disabled, releases
+                                 the clutch (also a latched one)
   publishes   /touch/force       geometry_msgs/Vector3Stamped, virtual walls (if walls_enabled)
 
 Virtual walls (walls_enabled): while engaged, if the target leaves the franka_teleop box
@@ -133,6 +135,10 @@ class TouchToFranka(Node):
         self.create_subscription(Point, '/franka/workspace_centre', self._on_centre, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force', 10)
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
+        # Robot stopped (reflex) or disabled while engaged -> release, so a latched clutch
+        # does not keep pulling the stylus towards a robot that no longer moves.
+        self._franka_status = None
+        self.create_subscription(String, '/franka/status', self._on_franka_status, 10)
         self._buttons = None
         if bool(self.get_parameter('buttons_enabled').value):
             self._buttons = StylusButtons(
@@ -253,6 +259,15 @@ class TouchToFranka(Node):
             self.get_logger().info(f'ENGAGED. Touch origin ({t}) m, Franka origin ({f}) m')
         elif not msg.data and self._map.engaged:
             self._release('clutch released')
+
+    def _on_franka_status(self, msg):
+        prev, self._franka_status = self._franka_status, msg.data
+        if not self._map.engaged:
+            return
+        if msg.data.startswith('ERROR'):
+            self._release('robot error: ' + msg.data[len('ERROR: '):][:80])
+        elif prev == 'enabled' and msg.data == 'disabled':
+            self._release('robot disabled')
 
     def _on_buttons(self, msg):
         clutch, grip = self._buttons.update(list(msg.buttons), time.monotonic())
