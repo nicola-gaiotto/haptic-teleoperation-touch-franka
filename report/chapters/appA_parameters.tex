@@ -1,8 +1,9 @@
-\chapter{Parameters of the Touch-side nodes}\label{app:params}
+\chapter{Parameters}\label{app:params}
 
 The first value column is the default in the parameter file of the package; the second is the
 value in \code{teleop\_final.yaml}, the overlay used for the final measurements, where it differs.
-The parameters of \code{twist\_to\_target} are in \cref{tab:twist-params}.
+The main parameters of \code{franka\_teleop} are in \cref{tab:final-config}; all of them are
+described in the README of the package.
 
 \begin{longtable}{@{}lllp{6.2cm}@{}}
   \caption{Parameters of \code{touch\_raw\_driver} (\code{config/touch\_raw\_driver.yaml}).}
@@ -22,7 +23,7 @@ The parameters of \code{twist\_to\_target} are in \cref{tab:twist-params}.
   \code{kd} & 0.03 & & derivative gain \\
   \code{integral\_limit} & 250 & & anti-windup limit of the integral term \\
   \code{kv} & 0.05 & & velocity feed-forward, command per count/s \\
-  \code{friction\_pos} & 84, 86, 93 & & friction feed-forward, positive direction (50\,\% of \cref{tab:friction}) \\
+  \code{friction\_pos} & 84, 86, 93 & & friction feed-forward, positive direction (50\,\% of the friction of \cref{sec:friction}) \\
   \code{friction\_neg} & 97, 86, 93 & & friction feed-forward, negative direction \\
   \code{friction\_err\_scale} & 30 & & counts; smoothing of the friction term near the target \\
   \code{max\_delta} & 600 & 1600 & command limit; hard limit in the code 600 until 24 November 2026, then 1000, now 1600 \\
@@ -40,9 +41,7 @@ The parameters of \code{twist\_to\_target} are in \cref{tab:twist-params}.
 \end{longtable}
 
 \begin{longtable}{@{}lllp{6.2cm}@{}}
-  \caption{Mapping, clutch and button parameters of \code{touch\_to\_franka}
-    (\code{config/touch\_to\_franka.yaml}). The force-feedback parameters belong to
-    \cref{ch:robot-pending}.}
+  \caption{Main parameters of \code{touch\_to\_franka} (\code{config/touch\_to\_franka.yaml}).}
   \label{tab:t2f-params}\\
   \toprule
   Parameter & Default & Final & Meaning \\
@@ -64,4 +63,10 @@ The parameters of \code{twist\_to\_target} are in \cref{tab:twist-params}.
   \code{gripper\_button} & 1 & & button~2 \\
   \code{clutch\_double\_click} & 0.3 & & s; double click latches the clutch (0 = off) \\
   \code{target\_filter\_tau} & 0 & & s; low-pass of the target (0 = off) \\
+  \code{pp\_enabled} & false & true & position--position force on the stylus, \cref{eq:pp} \\
+  \code{pp\_stiffness} & 100 & & $K_h$, N/m \\
+  \code{pp\_damping} & 1.5 & & $D_h$, N\,s/m \\
+  \code{pp\_deadband} & 0.003 & & m \\
+  \code{pp\_rate\_filter\_tau} & 0.02 & & s; low-pass of $\dot e$ \\
+  \code{max\_force} & 1.0 & 1.5 & N; limit of the force sent to the Touch \\
 \end{longtable}

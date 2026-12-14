@@ -20,7 +20,31 @@ The two classical architectures with two channels differ in what is sent back to
         contact this is more transparent, but the loop closed through the force is less tolerant
         of stiff environments and delays.
 \end{itemize}
-Both were tried in this project; the robot-side design is discussed in \cref{ch:robot-pending}.
+Both were tried in this project (\cref{sec:force-feedback}); the final system uses
+position--position coupling on the master.
+
+\section{Impedance and admittance control}\label{sec:imp-adm}
+When a position-controlled robot touches a rigid object, a small position error is enough to
+produce a large force. Two families of controllers make the robot behave instead like a
+mass--spring--damper towards its reference. In \emph{impedance} control the robot measures its
+motion and commands a force, $F = K(x_d - x) + D(\dot x_d - \dot x)$; this needs a torque
+interface and a fast inner loop. In \emph{admittance} control the robot measures a force and
+commands a motion: a reference $x_r$ is integrated from
+\begin{equation}
+  M\ddot x_r + D\dot x_r + K(x_r - x_d) = f_{\mathrm{env}},
+  \label{eq:admittance-generic}
+\end{equation}
+and a stiff position or velocity controller tracks $x_r$. Admittance control suits robots that
+offer a position or velocity interface, but it needs a measurement or estimate of the contact
+force $f_{\mathrm{env}}$.
+
+Pagliara et al.\ use exactly this combination in a teleoperation system with a Touch as master
+\citep{pagliara2024,pagliara2025}: the slave, a UR10 with a force/torque sensor at the wrist,
+runs an admittance controller, and the force displayed on the Touch is a virtual spring and
+damper on the error between master and slave positions, $f_h = K_h e + D_h \dot e$, rather than
+the measured contact force. The robot-side controller of this project follows the same scheme
+(\cref{sec:admittance}), with the difference that the FR3 has no wrist sensor and the contact force
+is the estimate computed by the robot from its joint torque sensors.
 
 \section{The 3D Systems Touch}\label{sec:touch}
 The Touch (\cref{fig:touch-kinematics}) belongs to the family of desktop impedance-type haptic
@@ -72,15 +96,20 @@ towards that point.
   \label{fig:touch-kinematics}
 \end{figure}
 
-\placeholder{Photo of the Touch with labels: stylus buttons 1 and 2, gimbal, inkwell, base,
-USB and power connectors.}
+\begin{figure}[htbp]
+  \centering
+  \photoslot{6cm}{Photo of the Touch with labels: stylus, buttons 1 and 2, gimbal, inkwell, base,
+    USB and power connectors.}
+  \caption{The 3D Systems Touch used in the project.}
+  \label{fig:touch-photo}
+\end{figure}
 
 \section{Software for the Touch on Linux}
 The vendor provides a device driver and the OpenHaptics toolkit \citep{openhaptics}, with a
 low-level API (HD) to read the device state and command forces in a servo loop, and examples
 such as \code{HelloHapticDevice}. Several open-source projects wrap OpenHaptics in ROS
 (\cref{tab:touch-software}). They all rely on OpenHaptics for both reading and commanding the
-device, which becomes important in \cref{ch:driver}.
+device, which becomes important in \cref{sec:usb-driver}.
 
 \begin{table}[htbp]
   \centering\small
@@ -90,7 +119,7 @@ device, which becomes important in \cref{ch:driver}.
     \toprule
     Project & Content \\
     \midrule
-    \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2} & ROS~2 driver; used in \cref{ch:pose} \\
+    \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2} & ROS~2 driver; used in \cref{sec:pose} \\
     \code{Geomagic\_Touch\_ROS\_Drivers} \citep{bharatm11} & ROS~1 driver from which the ROS~2 port derives \\
     \code{geomagic\_touch\_x\_ros2} \citep{rvimlab} & ROS~2 interface for the Touch~X, suggested by the supervisor \\
     \code{sawSensablePhantom} \citep{sawsensable} & driver of the Johns Hopkins \emph{cisst/SAW} framework \\

@@ -66,23 +66,24 @@
 \clearpage
 \pagenumbering{arabic}
 
+\part{Project report}\label{part:report}
 \input{chapters/ch01_introduction}
 \input{chapters/ch02_background}
-\input{chapters/ch03_setup}
-\input{chapters/ch04_pose_reading}
-\input{chapters/ch05_usb_driver}
-\input{chapters/ch06_calibration}
-\input{chapters/ch07_keyboard_gui}
-\input{chapters/ch08_touch_to_franka}
-\input{chapters/ch09_robot_pending}
+\input{chapters/ch03_system}
+\input{chapters/ch04_touch}
+\input{chapters/ch05_robot}
+\input{chapters/ch06_evaluation}
+\input{chapters/ch07_conclusions}
 
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
 
+\part{User manual}\label{part:manual}
+\input{chapters/ch08_manual_outline}
+
 \appendix
-\input{chapters/appA_how_to_run}
+\input{chapters/appA_parameters}
 \input{chapters/appB_work_log}
 \input{chapters/appC_usb_protocol}
-\input{chapters/appD_parameters}
 
 \end{document}

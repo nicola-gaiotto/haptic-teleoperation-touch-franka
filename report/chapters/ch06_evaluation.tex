@@ -1,0 +1,169 @@
+\chapter{Experimental evaluation}\label{ch:eval}
+
+This chapter reports the measurements made on the final system in the lab, between 30 November
+and 14 December 2026.
+
+\section{Method}
+Each test was recorded with \code{ros2 bag record}: the stylus pose and buttons, the target sent
+to the robot, the robot pose, the force estimated by the robot and the force sent to the Touch.
+The recordings are named after the test and the time of day, for example \code{video\_1709}, and
+were analysed offline with the scripts in \code{tools/analysis}. The quantities used below are:
+\begin{itemize}
+  \item the \emph{delay}, the time shift that maximises the cross-correlation between the
+        velocity of the target from the stylus and that of the robot, computed per axis;
+  \item the \emph{tracking error}, the distance between the robot and the target, computed in
+        free motion only: clutch held and estimated external force below \SI{5}{\newton};
+  \item the \emph{contact force}, the external force estimated by the FR3 from its joint torque
+        sensors, minus its value at enable.
+\end{itemize}
+No external force sensor was available, so the contact forces are those estimated by the robot,
+which has an error of a few newtons in motion (\cref{sec:admittance}).
+
+\section{Free-motion tracking}\label{sec:eval-tracking}
+In the recording \code{video\_1709} (2026-12-07), 33 seconds of free motion in 17 segments,
+with the stylus moving at up to \SI{0.20}{\metre\per\second}, the robot followed the stylus with a
+delay of \SI{60}{\milli\second} on all three axes (\cref{tab:tracking}, \cref{fig:tracking}). The
+error grows with the stylus speed, about \SI{43}{\milli\second} times the speed plus
+\SI{1}{\milli\metre} (\cref{fig:delay-speed}), so most of it is the delay itself. With faster
+motion, up to \SI{0.27}{\metre\per\second} (\code{speed2\_1632}), the delay was
+\SI{70}{\milli\second} and the RMS error \SI{9.0}{\milli\metre}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Free-motion tracking in the final configuration (\code{video\_1709}).}
+  \label{tab:tracking}
+  \begin{tabular}{@{}lc@{}}
+    \toprule
+    Quantity & Value \\
+    \midrule
+    Delay ($x$, $y$, $z$) & 60, 60, \SI{60}{\milli\second} \\
+    RMS error ($x$, $y$, $z$) & 2.8, 3.2, \SI{3.0}{\milli\metre} \\
+    3D error: RMS / 95th percentile / max & 5.2 / 9.6 / \SI{14.3}{\milli\metre} \\
+    Error against stylus speed & $\SI{43}{\milli\second} \times v + \SI{1.0}{\milli\metre}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{final_A_tracking_timeseries.png}
+  \caption{Target from the stylus and robot position during the clutch hold with the most stylus
+    travel in \code{video\_1709}, and the distance between them.}
+  \label{fig:tracking}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{final_B_delay_error_vs_speed.png}
+  \caption{Left: cross-correlation of the stylus and robot velocities against the time shift; the
+    peak gives the delay. Right: tracking error against stylus speed, with a linear fit.}
+  \label{fig:delay-speed}
+\end{figure}
+
+More reactive settings were tried to reduce the error further (2026-12-07). A command rate of
+\SI{100}{\hertz} with a lighter admittance and a higher tracking gain reduced the delay to
+\SI{40}{\milli\second} and the RMS error to \SI{4.8}{\milli\metre}, but the robot was audibly
+noisier, and three of the five variants ended with a \code{joint\_velocity\_discontinuity}
+reflex. Every setting that made the reference react faster also passed more of the stylus noise
+and of the force-estimate noise to the robot. The final configuration keeps the smoother setting,
+which never stopped. \hypothesis{the limit comes from the command interface: a new Cartesian velocity
+motion is sent from Python every \SI{20}{\milli\second}, and the larger the change between two
+commands, the more likely the motion generator of the FR3 sees a discontinuity.}
+
+In the same session the clutch was released 36 times while the robot moved; the robot glided 3
+to \SI{8}{\milli\metre} and stopped, without a reflex.
+
+\section{Contact with rigid objects}\label{sec:eval-contact}
+Contacts were made by holding the stylus below the surface of an object, so that the robot was
+pushed into it. On a bin (\code{speed2\_1632}, 8 contacts) the steady force was
+\SI{6.3}{\newton}, with a peak of \SI{15.8}{\newton} at impact. On a rigid cube, about
+\SI{12000}{\newton\per\metre} stiff, the steady force was 9--\SI{12}{\newton} with no bounce
+(\code{cube1\_1205}); with the contact damping at 300 instead of 2000 the robot bounced between
+15 and \SI{31}{\newton} at about \SI{3}{\hertz} and stopped with a collision reflex
+(\code{tforce2\_1150}). In contact the Touch rendered up to \SI{1.5}{\newton}, and the
+coupling stayed stable. \Cref{fig:contact-comparison} shows how the
+contact force changed with the approaches of \cref{tab:approaches}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{contact_comparison.pdf}
+  \caption{Vertical force of the environment on the robot in four recordings with bin contacts
+    (estimate, bias of the first second removed). \code{imp4} ends in a collision reflex;
+    \code{adm1} and \code{adm6} stay flat in contact. Positive peaks are contacts, negative values
+    hand pushes.}
+  \label{fig:contact-comparison}
+\end{figure}
+
+\placeholder{Photo of the robot in contact with the bin and with the cube, stylus held below the
+contact.}
+
+\section{Bilateral behaviour: robot pushed by hand}\label{sec:eval-push}
+In these tests the clutch was latched with a double click, the stylus was left free and the robot
+was pushed by hand. The robot yields like a spring of about \SI{400}{\newton\per\metre} beyond the
+dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the stylus along.
+\Cref{tab:push} summarises three recordings: in most pushes the stylus followed more than
+\SI{90}{\percent} of the robot motion.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Robot pushed by hand with the stylus free.}
+  \label{tab:push}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Recording & Pushes & Force & Stylus motion / robot motion \\
+    \midrule
+    \code{bil3\_1130} (2026-12-07) & 6 & -- & 92--\SI{97}{\percent} \\
+    \code{latch1\_1144} (2026-12-07) & 8 & 13--\SI{22}{\newton} & 91--\SI{99}{\percent} \\
+    \code{bilvideo\_1213} (2026-12-14) & 12 & 11--\SI{23}{\newton} & 84--\SI{99}{\percent} in 10 of 12 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{hand_push.pdf}
+  \caption{Two hand pushes on the end effector (\code{adm6}, 2026-12-01): vertical force against
+    displacement. Dashed: steady-state model $d + K|\Delta z|$ with the dead band
+    $d = \SI{5}{\newton}$ and $K = \SI{400}{\newton\per\metre}$.}
+  \label{fig:hand-push}
+\end{figure}
+
+\placeholder{Frames from the hand-push video: hand on the robot, stylus moving by itself.}
+
+\section{Pick and place}\label{sec:eval-pick}
+The buttons were first used on 30 November (\code{pick1\_1642}, \SI{685}{\second}): 42 clutch
+holds, 10 gripper commands alternating between close and open, one per press, and four
+pick-and-place cycles in which the objects were grasped, carried and released
+(\cref{fig:pick}). The demo of the final system (\code{video\_1709}, \SI{255}{\second}) combined
+free motion, 22 clutch presses and a pick and place, without any robot fault; the estimated
+external force stayed below \SI{7.9}{\newton}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{pick_and_place.pdf}
+  \caption{Session \code{pick1\_1642} (2026-11-30): end-effector position, clutch holds with
+    button~1 (shaded) and gripper commands with button~2.}
+  \label{fig:pick}
+\end{figure}
+
+On 14 December a cloth was picked from the table, which needed the workspace limit removed and a
+gripper force of \SI{60}{\newton}, and a \SI{0.5}{\kilo\gram} bag of pasta was moved. The force
+estimate has no model of the held object, so the weight of the bag appeared as an external force
+of \SI{6.5}{\newton} median while carrying (\code{pasta9\_1153}). With the dead band at
+\SI{5}{\newton} the admittance treated this as a contact, and the robot became slow and jerky.
+With \SI{9}{\newton} the robot tracked as in free motion, with a median error of
+\SI{3.8}{\milli\metre}, and placing the bag gave a peak of \SI{17}{\newton}. The higher dead band
+is now applied automatically while the gripper holds an object.
+
+\placeholder{Photo sequence of one pick and place (approach, grasp, transport, release), and
+photos of the objects used: bin, cube, cloth, bag of pasta.}
+
+\section{Effect of time delay}\label{sec:eval-delay}
+At the meeting of 14 December 2026 the supervisor asked how the system behaves when a small
+communication delay is added in each direction, increased step by step. For this study a
+version of the coupling node was prepared that delays the target sent to the robot and,
+separately, the robot position used for the force on the stylus, without delaying the clutch
+release.
+
+\placeholder{Time-delay study: forward and backward delays tested, tracking error, contact
+force, stylus force and stability for each delay, with plots.}

@@ -3,9 +3,9 @@
 Source of the project report. Content in English; every number comes from a measurement on the
 hardware, named in the text, and statements without a measurement are marked as hypotheses.
 
-Current state (2026-12-13): chapters 1-8 (the Touch alone and its connection to the FR3) are
-written; chapter 9 is an outline of the robot-side chapters, which will be written once the
-supervisor has approved the structure. The first full draft is kept in `drafts/2026-12-01/`.
+Structure agreed with the supervisor (2026-12-14): Part I is the project report (chapters 1-7),
+Part II a user manual for future students (chapters 8-10). Current state: Part I written, Part II
+outlined. Earlier drafts are kept, not compiled, in `drafts/`.
 
 ## Build
 

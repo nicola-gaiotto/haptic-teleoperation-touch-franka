@@ -10,8 +10,8 @@ Dates marked with $\sim$ are approximate.
   \endhead
   \bottomrule
   \endfoot
-  Sept.\ 2026 & Ubuntu, ROS~2 and vendor software installed; ROS~2 driver of the Touch with the timer fix & Pose on \topic{/phantom/pose} at about \SI{1000}{\hertz} (\cref{ch:pose}) \\
-  $\sim$2026-10-05 & USB capture, clean reinstall, direct USB motor test, first version of \code{touch\_raw\_driver} & Zero-current problem shown; motors driven over USB (\cref{ch:driver}) \\
+  Sept.\ 2026 & Ubuntu, ROS~2 and vendor software installed; ROS~2 driver of the Touch with the timer fix & Pose on \topic{/phantom/pose} at about \SI{1000}{\hertz} (\cref{sec:pose}) \\
+  $\sim$2026-10-05 & USB capture, clean reinstall, direct USB motor test, first version of \code{touch\_raw\_driver} & Zero-current problem shown; motors driven over USB (\cref{sec:usb-driver}) \\
   $\sim$2026-10-06 & Kinematic calibration against OpenHaptics, read only & Model within \SI{1}{\micro\metre}; Cartesian targets \\
   $\sim$2026-10-07 & Gravity calibration (three iterations) & Partial compensation; motor limits found \\
   $\sim$2026-10-08 & GitHub repository created & Version 0.2.0 \\
@@ -30,5 +30,6 @@ Dates marked with $\sim$ are approximate.
   2026-12-01 & Second-order admittance, velocity compensation, soft stop & Contact 12--\SI{15}{\newton}, no reflex (PR \#11, \#12) \\
   2026-12-07 & Bilateral tests, double-click latch, velocity feed-forward, Touch peak command 1600 & Stylus follows the robot pushed by hand; delay 60--\SI{70}{\milli\second}; demo video (PR \#14--\#16) \\
   2026-12-13 & Repository cleaned up (version 1.0.0); report restructured & Touch-side chapters rewritten \\
+  2026-12-14 & Demo to the supervisor and the advisor; no workspace limit, gripper force \SI{60}{\newton}, higher dead band while holding an object; report structure agreed (report and user manual) & Cloth and \SI{0.5}{\kilo\gram} bag moved; stylus follows the robot pushed by hand (versions 1.0.1, 1.0.2) \\
 \end{longtable}
 \endgroup

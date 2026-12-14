@@ -1,0 +1,291 @@
+\chapter{The Touch as a ROS 2 device}\label{ch:touch}
+
+This chapter covers the first three steps of \cref{tab:deliverables}, all carried out on my
+laptop with the Touch alone: reading the stylus pose, commanding the motors, and moving the
+stylus continuously with the keyboard. The second step took most of the time, because the vendor
+software could read the device but not drive its motors.
+
+\section{Reading the pose with the vendor software}\label{sec:pose}
+The ROS~2 driver \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2}, tested at commit
+\code{7a13541}, reads the device through the OpenHaptics HD API and publishes the pose on
+\topic{/phantom/pose}. \code{ros2 topic hz} reported about \SI{18000}{\hertz} instead of the
+configured \SI{1000}{\hertz}. The publishing timer was created with
+\code{std::chrono::seconds(1/publish\_rate)}, an integer division that equals zero, so the timer
+fired as fast as the executor could run it. Writing the period in microseconds,
+\code{std::chrono::microseconds(1000000/publish\_rate)}, gave the intended rate.
+
+Moving the stylus along each direction and placing it in the inkwell, the holder on the base,
+showed that the position is in metres, in the frame \code{touch\_base} of \cref{sec:frames}, and
+that the inkwell is at $(0.000, 0.088, -0.066)$\,m. Reading the code also showed smaller problems
+that made the driver a poor base for the rest of the work: an orientation inconsistent with the
+axis change applied to the position, millimetres in a message documented in metres, and a
+\code{frame\_id} with a leading slash that \code{tf2} rejects.
+
+\begin{figure}[htbp]
+  \centering
+  \photoslot{4.5cm}{Screenshot of \code{ros2 topic hz /phantom/pose} before (about
+    \SI{18000}{\hertz}) and after the fix (about \SI{1000}{\hertz}), side by side.}
+  \caption{Publishing rate of the third-party driver before and after the timer fix.}
+  \label{fig:topic-hz}
+\end{figure}
+
+\section{A USB driver for the motors}\label{sec:usb-driver}
+
+\subsection{The zero-current problem}
+On the laptop the motors never produced any force: not with the ROS~2 driver, not with the
+OpenHaptics examples \code{HelloHapticDevice} and \code{CommandMotorDAC}, and not with the
+vendor's diagnostic tool. Under Windows on the same laptop the forces worked, so the device was
+not faulty. Permissions, kernel drivers, motor temperature, locale, two driver versions
+(2024.09.19 and 2025.12.10) and a clean reinstall were checked one at a time without effect.
+
+The decisive test used \code{usbmon}, the USB monitor of the Linux kernel \citep{usbmon}, which
+logs every packet exchanged with a device. While a small program requested a constant force of
+\SI{1}{\newton}, 4263 packets were sent to the endpoint that carries the motor commands, and
+every one of them carried the same three motor values (\cref{lst:usbmon}). The value 2048 turned
+out to mean zero current. With the raw command \code{CommandMotorDAC(3000)}, which bypasses the
+force conversion of the library, all \num{35538} captured packets still carried 2048. The library
+was not converting the force wrongly; it was replacing every command with zero. OpenHaptics is
+closed source, but the captures showed a simple, periodic protocol, so I decided to bypass the
+library and talk to the device directly.
+
+\begin{lstlisting}[caption={Count of the distinct motor packets captured while OpenHaptics was
+  asked for \SI{1}{\newton} (file \code{data/usb\_captures/usbmon\_K2.txt}). Each 16-bit motor
+  field contains \code{0x0800} = 2048, zero current.},label={lst:usbmon}]
+$ grep "S Io:3:003:2" usbmon_K2.txt | awk '{print $9, $10}' | sort | uniq -c
+   4263 00000800 08000803
+\end{lstlisting}
+
+\subsection{Protocol}\label{sec:protocol}
+The Touch is a USB~2.0 full-speed HID device \citep{hidspec} with one interrupt endpoint in each
+direction, polled every millisecond. The vendor software detaches the kernel HID driver and
+accesses the device from user space; the new driver does the same through \code{pyusb}
+\citep{pyusb}. \Cref{fig:usb-reports} shows the two periodic reports as decoded from the
+captures; \cref{app:usb} gives the details. A first script that sent report~10 with a small
+value on one motor moved the corresponding joint, which confirmed both the protocol and the
+diagnosis.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      byte/.style={draw,minimum height=0.75cm,inner sep=0pt,font=\scriptsize,align=center,fill=white},
+      idx/.style={font=\tiny,gray}]
+    \def\u{0.55}
+    \node[anchor=west,font=\small\bfseries] at (0,1.0) {Report 10, PC $\rightarrow$ Touch (12 bytes, every \SI{2}{\milli\second})};
+    \foreach \x/\w/\t/\c in {0/1/ID\\0x0a/gray!15, 1/4/command counter\\uint32/white,
+        5/2/motor 0\\uint16/blue!10, 7/2/motor 1\\uint16/blue!10, 9/2/motor 2\\uint16/blue!10,
+        11/1/0x03/gray!15}{
+      \node[byte,fill=\c,minimum width=\w*\u cm,anchor=south west] at (\x*\u,0) {\t};
+      \node[idx,anchor=south west] at (\x*\u,-0.32) {\x};
+    }
+    \node[anchor=west,font=\small\bfseries] at (0,-1.1) {Report 11, Touch $\rightarrow$ PC (35 bytes)};
+    \foreach \x/\w/\t/\c in {0/1/ID/gray!15, 1/4/device counter/white, 5/4/echo of PC counter/white,
+        9/6/enc0--enc2 (arm)\\3 $\times$ int16/orange!15, 15/6/enc3--enc5 (gimbal)\\3 $\times$ int16/orange!8,
+        21/2/status/white, 23/2/btn 1/green!15, 25/2/btn 2/green!15, 27/8/status values/white}{
+      \node[byte,fill=\c,minimum width=\w*0.42 cm,anchor=south west] at (\x*0.42,-2.1) {\t};
+      \node[idx,anchor=south west] at (\x*0.42,-2.42) {\x};
+    }
+  \end{tikzpicture}
+  \caption{The two periodic HID reports of the Touch (byte offsets below each field, little
+    endian). A motor value of 2048 means zero current. The stylus buttons are bit~0 of bytes 23
+    and 25 of report~11.}
+  \label{fig:usb-reports}
+\end{figure}
+
+\subsection{Driver structure and control law}
+The new driver, \code{touch\_raw\_driver}, is a ROS~2 node written in Python with two threads
+(\cref{fig:driver}). The control thread exchanges one report~10 and one report~11 per cycle at
+about \SI{250}{\hertz}, limited by the USB round trip, computes the motor commands and applies
+the safety limits. The ROS~2 executor publishes the state at \SI{100}{\hertz} and passes new
+targets, modes and forces to the control thread. Keeping USB and control out of the executor
+means that a slow subscriber cannot delay the motor commands.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw,rounded corners=2pt,align=left,font=\small,fill=gray!6,inner sep=5pt,text width=4.6cm},
+      hw/.style={draw,rounded corners=2pt,align=center,font=\small,fill=blue!6,minimum height=1cm,minimum width=2.0cm},
+      lbl/.style={font=\scriptsize\ttfamily,align=left},
+      >={Stealth[length=2mm]}]
+    \node[hw] (touch) {Touch};
+    \node[blk,right=1.2cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
+      exchange report 10 / 11\\
+      mode: \code{position}, \code{float}, \code{force}\\
+      gravity and friction feed-forward\\
+      saturation, thermal protection};
+    \node[blk,right=1.0cm of ctl] (ros) {\textbf{ROS 2 executor}\\
+      publish state at \SI{100}{\hertz}\\
+      receive targets, mode, force\\
+      parameter updates};
+    \draw[<->] (touch) -- node[above,font=\scriptsize]{USB} (ctl);
+    \draw[<->] (ctl) -- node[above,font=\scriptsize,align=center]{shared\\state} (ros);
+    \node[lbl,below=0.35cm of ros.south west,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd};
+    \node[lbl,right=0.5cm of out.north east,anchor=north west] {subscribes\\/touch/enable\\/touch/mode\\/touch/target\\/touch/force};
+  \end{tikzpicture}
+  \caption{Structure of \code{touch\_raw\_driver}.}
+  \label{fig:driver}
+\end{figure}
+
+The driver starts disabled, sending zero current, and has three modes: \code{position}, in which
+each joint follows a target; \code{float}, in which only gravity is compensated and the stylus
+stays where it is left; and \code{force}, which adds a Cartesian force at the stylus
+(\cref{sec:force-mode}). In \code{position} mode the command of motor $i$ is
+\begin{equation}
+  u_i = \sigma_i\Big(k_p\,\varepsilon_i + k_i\!\int\!\varepsilon_i\,\mathrm{d}t - k_d\,\dot e_i
+        + k_v\,\dot r_i + f_i\Big) + g_i(q),
+  \qquad \varepsilon_i = r_i - e_i,
+  \label{eq:pid}
+\end{equation}
+where $e_i$ is the encoder count, $r_i$ a reference that moves towards the target at a limited
+speed, $\sigma_i = \pm1$ the measured motor sign, $f_i$ a friction feed-forward in the direction
+of motion and $g_i(q)$ the gravity compensation, both identified in \cref{sec:calibration}.
+Cartesian targets on \topic{/touch/target} are converted to joint targets by analytic inverse
+kinematics and clamped to the joint ranges recorded during calibration.
+
+\subsection{Safety}\label{sec:touch-safety}
+Bypassing OpenHaptics also bypasses its protections, so the driver has its own. The motor
+command is limited by a parameter and by a hard limit in the code (600 command units at first,
+1600 in the final version). A thermal protection replaces the vendor's temperature model, which
+is not available: if the RMS command of a motor over \SI{10}{\second} exceeds a limit, the motor
+is capped at \SI{90}{\percent} of it until the RMS falls below \SI{85}{\percent}. The driver also
+sends zero current when no valid state report arrives, disables itself on a USB error and sends
+zero current before exiting. These limits are conservative choices of mine, not vendor values.
+
+\section{Calibration}\label{sec:calibration}
+The driver works in encoder counts and motor command units. To give positions in metres, hold the
+arm against gravity and render forces in newtons, it needs four models of the device. They were
+identified on my Touch with the scripts in \code{tools/calibration} and are stored in two JSON
+files read at start-up.
+
+\subsection{Kinematics}\label{sec:kinematics}
+OpenHaptics cannot drive the motors on this computer, but it reads the device correctly, so I
+used it read-only as a measuring instrument. A small C program recorded at \SI{100}{\hertz} the
+raw encoders and the stylus position computed by OpenHaptics while I moved the stylus by hand
+through the workspace for \SI{60}{\second} (\num{5482} samples, \cref{fig:kin-workspace}). A
+linear least-squares fit then gave the joint angles from the encoders and the position from the
+angles, with the structure of \cref{fig:touch-kinematics}:
+\begin{equation}
+  q_i = c_i\, e_i,\qquad
+  r = L_1\cos q_1 + L_2 \sin q_2,\qquad
+  p = \bigl(-r\sin q_0,\; L_1\sin q_1 - L_2\cos q_2,\; r\cos q_0\bigr) + p_0,
+  \label{eq:fk}
+\end{equation}
+in the OpenHaptics frame, with $c = (-4.112, -4.0803, 4.0749)\times10^{-4}$\,rad per count,
+$L_1 = L_2 = \SI{133.35}{\milli\metre}$ and $p_0 = (0.0, 23.35, -168.35)$\,mm. The model
+reproduces the OpenHaptics position within \SI{0.85}{\micro\metre}, the rounding of the log. It
+was not compared with an external measurement, but the link length is the ``arm length'' the
+device reports about itself (\cref{app:usb}), and the inkwell position computed from the raw
+encoders matches the one published by the vendor driver.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_kinematic_workspace.pdf}
+  \caption{Stylus positions recorded during the \SI{60}{\second} kinematic calibration, in
+    \code{touch\_base}. The circle is the inkwell.}
+  \label{fig:kin-workspace}
+\end{figure}
+
+\subsection{Gravity}\label{sec:gravity}
+The command that holds the arm still against gravity is a combination of sines and cosines of
+the joint angles. With the Touch at the edge of the table, so that the stylus hangs freely, the
+script \code{gravity\_calibration.py} drove the arm to poses visited by hand and recorded the
+command needed to hold each one, approaching it from both sides to cancel static friction. Two
+earlier versions failed: a polynomial in the raw encoders was fooled by friction, and a regular
+grid of joint angles included poses the arm cannot reach. Seven valid poses gave
+\begin{equation}
+  g_1 = -239.3\cos q_1 - 78.4\sin q_1, \qquad g_2 = 409.7\sin q_2 + 252.1\cos q_2 ,
+  \label{eq:gravity}
+\end{equation}
+in command units, with an RMS residual of 50 for motor~2 and 102 for motor~1
+(\cref{fig:gravity}). The residual of motor~1 is of the same order as the joint friction, so the
+driver applies \SI{85}{\percent} of the model and leaves the rest to the integral term.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_gravity_model.pdf}
+  \caption{Command needed to hold the arm in the seven valid poses (mean of the two approach
+    directions) and the model of \cref{eq:gravity}.}
+  \label{fig:gravity}
+\end{figure}
+
+\subsection{Friction}\label{sec:friction}
+The script \code{friction\_identification.py} slowly ramps the command of one joint until it
+breaks away, three times per direction. The breakaway friction is 168 and 194 command units for
+joint~0 in the two directions, 172 for joint~1 and 187 for joint~2: as large as the gravity
+loads, which are about 285 and 240 units for joints 1 and 2. Half of it is compensated by the
+term $f_i$ of \cref{eq:pid}.
+
+\subsection{Force rendering}\label{sec:force-mode}
+In \code{force} mode a force $F$ at the stylus, in \code{touch\_base}, is converted to motor
+commands with the transpose of the Jacobian \citep{siciliano2009}, computed numerically from
+\cref{eq:fk}:
+\begin{equation}
+  \tau = J^{\top} F,\qquad
+  u_i = \sigma_i\,k_F\,\frac{\tau_i}{|\mathrm{d}q_i/\mathrm{d}e_i|} + g_i(q),
+  \label{eq:force}
+\end{equation}
+where $k_F$ is a gain in command units per newton metre. The force is limited in norm, changes by
+at most \SI{20}{\newton\per\second}, and returns to zero if no new value arrives for
+\SI{0.1}{\second}. With the stylus free, \SI{0.8}{\newton} along $+x$, $+y$ and $+z$ moved it
+right, away from the operator and up.
+
+The first value of $k_F$ was an estimate. On 2026-11-20 I measured it with a kitchen scale of
+\SI{1}{\gram} resolution: the stylus lay on the plate under the gimbal centre and the driver
+pushed it down with increasing and then decreasing forces (\cref{fig:force-calib}). Going up,
+friction subtracts from the force on the plate; going down, it adds; the mean of the two cancels
+it. The fit gave $k_F \approx 6780$, 3.4 times the estimate, with a friction of about
+$\pm\SI{0.12}{\newton}$ at the stylus, and a check with the new gain gave \SI{0.194}{\newton} for
+\SI{0.2}{\newton} requested and \SI{0.385}{\newton} for \SI{0.4}{\newton}. Only the vertical
+direction was calibrated; that joint~0 has the same gain is an assumption.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.36\linewidth}\centering
+    \includegraphics[width=\linewidth]{photos/touch_scale_setup.jpg}
+    \caption{Setup: stylus on the scale.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.6\linewidth}\centering
+    \includegraphics[width=\linewidth]{force_calibration.pdf}
+    \caption{Measured against requested force.}
+  \end{subfigure}
+  \caption{Calibration of the force gain (2026-11-20, two passes). The forces were requested
+    with the estimated gain 2000; the slope 0.295 gives $k_F = 2000/0.295 \approx 6780$.}
+  \label{fig:force-calib}
+\end{figure}
+
+\placeholder{Kitchen-scale check at 0.7, 1.0 and \SI{1.5}{\newton} with the final command limit
+(up/down procedure).}
+
+\section{Keyboard teleoperation and visualisation}\label{sec:keyboard}
+The third step was to move the stylus continuously with the computer keyboard, using the
+standard ROS~2 node \code{teleop\_twist\_keyboard}, and to show the device in a graphical
+interface. The keyboard node publishes velocity commands, the same interface later used to drive
+the FR3. A new node, \code{twist\_to\_target}, integrates the velocity at \SI{50}{\hertz} into a
+target for the driver, keeps it inside a workspace box of $16 \times 12 \times
+\SI{10}{\centi\metre}$ and at most \SI{2}{\centi\metre} ahead of the measured stylus along the
+commanded axes, and stops \SI{0.55}{\second} after the last command, just longer than the
+keyboard auto-repeat delay. Applying the lead limit only to the commanded axes, and continuing
+from the old target after a pause, removed a slow downward drift caused by the partial gravity
+compensation.
+
+With the first gains the stylus lagged \SI{0.31}{\second} behind the target when moving right and
+\SI{1.17}{\second} when moving left, at \SI{2.5}{\centi\metre\per\second}, and never came within
+\SI{2}{\milli\metre} of it. The cause was friction: the integral term needed about a second to
+build up the breakaway command. With the friction and velocity feed-forward of \cref{eq:pid}, a
+higher $k_p$ and gravity gain, the lag fell to 0.15 and \SI{0.08}{\second} and the stylus settled
+within \SI{2}{\milli\metre} as soon as the key was released.
+
+The interface has two windows (\cref{fig:gui}). A small control panel shows the stylus position,
+switches the motors and the mode, and moves the stylus with the arrow keys. RViz shows a model
+of the Touch that moves with the device, together with the target and the workspace box. The
+model is the URDF of the vendor driver of \cref{sec:pose}; its elbow joint is rotated by
+\SI{-1.5}{\radian} instead of $-\pi/2$, which placed the stylus up to \SI{1}{\centi\metre} away
+from the measured position, and correcting this offset brought the two within
+\SI{1}{\milli\metre}. The advisor accepted this step on 28 October 2026.
+
+\begin{figure}[htbp]
+  \centering
+  \photoslot{5.5cm}{Screenshot: RViz with the 3D model of the Touch, the orange target sphere and
+    the light blue workspace box, next to the control panel.}
+  \caption{Graphical interface of the keyboard teleoperation of the Touch.}
+  \label{fig:gui}
+\end{figure}
