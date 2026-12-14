@@ -46,6 +46,7 @@ overlay loaded after each node's own parameter file. The main ones:
 | franka_teleop | `admittance_velocity_ff` | 1.0 | delay 100–150 → 70 ms (speed2) |
 | franka_teleop | `admittance_velocity_comp` | [75, 35, 50] N s/m | velocity error of the force estimate (adm4d) |
 | franka_teleop | `dynamics_factor`, `rate`, `max_speed`, `max_accel` | 0.15, 50 Hz, 0.5 m/s, 2 m/s² | faster settings caused reflexes (see trade-off below) |
+| franka_teleop | `gripper_force` | 60 N | firmer grasp of a cloth (default 20 N; lab 2026-12-14) |
 | franka_teleop | `workspace_half_size`, `min_height`, `contact_force_limit` | off | no workspace limit (tutor 2026-11-24; lab 2026-12-14: a cloth is picked from the table) |
 | touch_to_franka | `pp_stiffness`, `pp_damping`, `pp_deadband`, `rate` | 100 N/m, 1.5 N s/m, 3 mm, 100 Hz | no stylus tremble (bil3) |
 | touch_to_franka / driver | `max_force`, `max_delta`, `rms_limit` | 1.5 N, 1600, 750 | more force in contact (tforce2: 1.5 N reached) |

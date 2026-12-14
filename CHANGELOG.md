@@ -9,6 +9,7 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
   table): `workspace_half_size` [0, 0, 0] and `min_height` -1 (off) in the node and in
   `franka_teleop.yaml`; `teleop_final.yaml` also turns `contact_force_limit` off. The admittance
   still bounds the contact force (about 13 N) and the FR3 collision reflex stays active.
+- `teleop_final.yaml`: `gripper_force` 20 -> 60 N, for a firmer grasp of a cloth (lab 2026-12-14).
 
 ## [1.0.0] - 2026-12-13 - Bilateral teleoperation of the FR3, final configuration
 ### Added
