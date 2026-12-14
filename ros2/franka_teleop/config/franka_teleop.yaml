@@ -39,6 +39,7 @@ franka_teleop:
     gripper_epsilon_outer: 0.1      # [m] grasp tolerance: any object narrower than the opening
     admittance_damping: 50.0       # [N s/m] admittance D in free motion
     admittance_deadband: 2.0       # [N] force estimate bias ignored by the admittance
+    admittance_deadband_holding: 0.0   # [N] dead band while the gripper holds an object (0 = same)
     admittance_filter_tau: 0.03    # [s] low-pass of the force used by the admittance
     admittance_mass: 0.0           # [kg] > 0: admittance M a + D v + K (x_r - target) = f (0 = off, plain position loop)
     admittance_stiffness: 400.0    # [N/m] K of the second-order admittance
