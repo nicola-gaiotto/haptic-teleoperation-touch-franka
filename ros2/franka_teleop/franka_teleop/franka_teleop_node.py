@@ -112,11 +112,12 @@ class FrankaTeleop(Node):
         self.declare_parameter('operator_yaw_deg', 90.0)
         self.declare_parameter('max_speed', 0.02)
         # Box around the pose at enable time; an axis <= 0 is not limited
-        # ([0, 0, 0] = no box; tutor 2026-11-24: remove the workspace limitation).
-        self.declare_parameter('workspace_half_size', [0.10, 0.10, 0.10])
-        # Absolute floor [m] in the base frame (table safety): no motion down below it.
-        # Negative = off. Measure the table / object height in the lab before lowering it.
-        self.declare_parameter('min_height', 0.10)
+        # Default [0, 0, 0] = no box (tutor 2026-11-24 and lab 2026-12-14: no workspace limit).
+        self.declare_parameter('workspace_half_size', [0.0, 0.0, 0.0])
+        # Optional absolute floor [m] in the base frame: no motion down below it. Negative = off
+        # (default since 2026-12-14: picking a cloth from the table needs the full height; the
+        # admittance bounds the contact force and the FR3 collision reflex stays active).
+        self.declare_parameter('min_height', -1.0)
         self.declare_parameter('rate', 20.0)
         # Admittance: the target is kept within this distance of x_r (contact force bound).
         self.declare_parameter('impedance_max_offset', 0.03)        # [m]
