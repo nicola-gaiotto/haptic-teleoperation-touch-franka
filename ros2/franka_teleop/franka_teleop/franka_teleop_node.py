@@ -112,11 +112,12 @@ class FrankaTeleop(Node):
         self.declare_parameter('operator_yaw_deg', 90.0)
         self.declare_parameter('max_speed', 0.02)
         # Box around the pose at enable time; an axis <= 0 is not limited
-        # ([0, 0, 0] = no box; tutor 2026-11-24: remove the workspace limitation).
-        self.declare_parameter('workspace_half_size', [0.10, 0.10, 0.10])
-        # Absolute floor [m] in the base frame (table safety): no motion down below it.
-        # Negative = off. Measure the table / object height in the lab before lowering it.
-        self.declare_parameter('min_height', 0.10)
+        # Default [0, 0, 0] = no box (tutor 2026-11-24 and lab 2026-12-14: no workspace limit).
+        self.declare_parameter('workspace_half_size', [0.0, 0.0, 0.0])
+        # Optional absolute floor [m] in the base frame: no motion down below it. Negative = off
+        # (default since 2026-12-14: picking a cloth from the table needs the full height; the
+        # admittance bounds the contact force and the FR3 collision reflex stays active).
+        self.declare_parameter('min_height', -1.0)
         self.declare_parameter('rate', 20.0)
         # Admittance: the target is kept within this distance of x_r (contact force bound).
         self.declare_parameter('impedance_max_offset', 0.03)        # [m]
@@ -155,6 +156,13 @@ class FrankaTeleop(Node):
         self.declare_parameter('gripper_speed', 0.05)      # [m/s] finger speed
         self.declare_parameter('gripper_force', 20.0)      # [N] grasp force
         self.declare_parameter('gripper_epsilon_outer', 0.1)   # [m] grasp: any width accepted
+        # Dead band used while the gripper holds an object [N] (0 = admittance_deadband).
+        # Lab 2026-12-14 (pasta9_1153, 0.5 kg bag of pasta): the force estimate has no payload
+        # model, so it reads the weight as an external force (|F| median 6.5 N, p95 9.5 N
+        # while carrying). With the 5 N dead band the admittance saw a permanent "contact":
+        # contact damping on, robot sluggish, stylus pulled back. Raised only while holding,
+        # so free motion, hand pushes and contacts with an empty gripper keep the 5 N value.
+        self.declare_parameter('admittance_deadband_holding', 0.0)
         # Max change of the commanded velocity [m/s^2] (0 = off). Lab 2026-11-24 (bags
         # lag1/lag2, dynamics_factor 0.3, rate 50): velocity steps were audible and a jump
         # from rest to 0.2 m/s triggered the 'joint_velocity_discontinuity' reflex.
@@ -194,6 +202,8 @@ class FrankaTeleop(Node):
                 'Home reached. End effector at (' + ', '.join(f'{v:.3f}' for v in t) + ') m')
 
         self._gripper = None
+        self._holding = False      # gripper closed on an object (last grasp succeeded)
+        self._grasping = False     # last gripper command was a grasp
         if bool(self.get_parameter('gripper_enabled').value) and not simulate:
             self._gripper = FrankyGripper(robot_ip)
             self.get_logger().info('Gripper connected: publish true/false on /franka/gripper '
@@ -304,8 +314,7 @@ class FrankaTeleop(Node):
             ff_force = [ff * damping * v for v in vt]
         target = limit_offset(
             target, self._adm.x, float(self.get_parameter('impedance_max_offset').value))
-        f = deadband_force(self._filtered_env_force(),
-                           float(self.get_parameter('admittance_deadband').value))
+        f = deadband_force(self._filtered_env_force(), self._deadband())
         f_drive = [a + b for a, b in zip(f, ff_force)]
         d_contact = float(self.get_parameter('admittance_contact_damping').value)
         if d_contact > 0.0:
@@ -375,6 +384,11 @@ class FrankaTeleop(Node):
         elif not msg.data and self._enabled:
             self._disable('disabled by /franka/enable')
 
+    def _deadband(self):
+        db = float(self.get_parameter('admittance_deadband').value)
+        held = float(self.get_parameter('admittance_deadband_holding').value)
+        return held if self._holding and held > 0.0 else db
+
     def _on_gripper(self, msg):
         # Works also while the arm is disabled: the gripper is a separate device.
         if self._gripper.busy():
@@ -385,9 +399,12 @@ class FrankaTeleop(Node):
                 self._gripper.close(float(self.get_parameter('gripper_speed').value),
                                     float(self.get_parameter('gripper_force').value),
                                     float(self.get_parameter('gripper_epsilon_outer').value))
+                self._grasping = True
                 self.get_logger().info('Gripper: closing.')
             else:
                 self._gripper.open(float(self.get_parameter('gripper_speed').value))
+                self._grasping = False
+                self._holding = False
                 self.get_logger().info('Gripper: opening.')
         except Exception as exc:     # noqa: BLE001 - report any franky error
             self.get_logger().error(f'Gripper command failed: {exc}')
@@ -403,7 +420,12 @@ class FrankaTeleop(Node):
         w = self._gripper.width()
         if ok:
             self.get_logger().info(f'Gripper done, width {w * 1000:.1f} mm.')
+            if self._grasping and w > 0.005:     # fingers not fully closed: object held
+                self._holding = True
+                self.get_logger().info(
+                    f'Holding an object: admittance dead band {self._deadband():.1f} N.')
         else:
+            self._holding = False
             self.get_logger().warn(f'Gripper: no object grasped (width {w * 1000:.1f} mm).')
 
     def _on_recover(self, request, response):

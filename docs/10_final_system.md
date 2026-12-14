@@ -46,7 +46,9 @@ overlay loaded after each node's own parameter file. The main ones:
 | franka_teleop | `admittance_velocity_ff` | 1.0 | delay 100–150 → 70 ms (speed2) |
 | franka_teleop | `admittance_velocity_comp` | [75, 35, 50] N s/m | velocity error of the force estimate (adm4d) |
 | franka_teleop | `dynamics_factor`, `rate`, `max_speed`, `max_accel` | 0.15, 50 Hz, 0.5 m/s, 2 m/s² | faster settings caused reflexes (see trade-off below) |
-| franka_teleop | `workspace_half_size` | off | asked by the tutor; the 0.10 m table floor stays |
+| franka_teleop | `admittance_deadband`, `admittance_deadband_holding` | 5 N, 9 N while an object is held | the weight of a held object reads as an external force (pasta9, below) |
+| franka_teleop | `gripper_force` | 60 N | firmer grasp of a cloth (default 20 N; lab 2026-12-14) |
+| franka_teleop | `workspace_half_size`, `min_height`, `contact_force_limit` | off | no workspace limit (tutor 2026-11-24; lab 2026-12-14: a cloth is picked from the table) |
 | touch_to_franka | `pp_stiffness`, `pp_damping`, `pp_deadband`, `rate` | 100 N/m, 1.5 N s/m, 3 mm, 100 Hz | no stylus tremble (bil3) |
 | touch_to_franka / driver | `max_force`, `max_delta`, `rms_limit` | 1.5 N, 1600, 750 | more force in contact (tforce2: 1.5 N reached) |
 
@@ -152,6 +154,7 @@ comes from the delay.
 | tforce2_1150 | Touch force in contact | 1.5 N reached (robot 11–14 N), stable |
 | latch1_1144 | double click, 8 hand pushes (13–22 N) | stylus follows 91–99 % of the robot motion |
 | bil3_1130 | hand pushes, stylus free | stylus follows 92–97 %, no tremble |
+| pasta5_1135 / pasta9_1153 (2026-12-14) | pick and place of a 0.5 kg bag of pasta | see "Heavier objects" below |
 | video_1709 | 255 s demo: tracking, 22 clutch presses, pick and place | no robot fault; 4 gripper commands; external force at most 7.9 N |
 
 ## Speed versus smoothness
@@ -177,6 +180,21 @@ keeps the version that never stopped.
 franky Cartesian velocity motion is sent from Python every 20 ms, and the larger the change
 between two commands, the more likely the FR3 motion generator sees a discontinuity.
 
+### Heavier objects (2026-12-14)
+
+The force estimate has no model of the held object, so its weight appears as an external
+force. With a 0.5 kg bag of pasta (pasta9_1153), |F| while carrying was 6.5 N median and
+9.5 N at the 95th percentile, above the 5 N dead band 71 % of the time. With the 5 N dead
+band the admittance treated this as a contact: contact damping on, the robot slow and jerky
+and the stylus pulled back (the operator found it hard to move down). The test was run with
+the dead band set to 9 N by hand: above it only 14 % of the time while carrying; tracking error 3.8 mm
+median, 7.3 mm p95; Touch force below 0.5 N (p95); placing the bag peaked at 17 N. With an
+empty gripper |F| stayed below 5 N 91–96 % of the time, so 5 N remains the default.
+`admittance_deadband_holding` (9 N in `teleop_final.yaml`) applies the higher value only
+after a successful grasp and returns to 5 N when the gripper opens. The cost while holding:
+contact bound about 17 N instead of 13 N. Objects heavier than about 0.7 kg need a higher
+value (weight in N plus about 3 N).
+
 ## Limitations and future work
 
 - **Faster, smoother tracking.** A controller running in C++ at 1 kHz on libfranka (for
@@ -186,6 +204,9 @@ between two commands, the more likely the FR3 motion generator sees a discontinu
 - **Force sensing.** The contact force comes from the joint-torque estimate, with a
   velocity-dependent error of a few newtons (compensated, 5 N dead band). A wrist F/T sensor
   would allow lower contact forces and a finer force on the stylus.
+- **Payload.** The held object is not in the robot model, so its weight is seen as an
+  external force; the dead band while holding (9 N) covers about 0.5–0.7 kg. Setting the
+  load in the robot model, or a wrist F/T sensor, would remove this.
 - **Touch force.** The rendered force is limited to 1.5 N by the motor thermal limits
   (device specification: 3.3 N peak, 0.88 N continuous).
 - **Orientation.** Only the position is teleoperated; the stylus orientation is not used.
