@@ -27,6 +27,7 @@ franka_teleop:
     admittance_contact_damping: 2000.0     # in contact: stable on the rigid cube (cube1)
     admittance_stiffness: 400.0
     admittance_deadband: 5.0
+    admittance_deadband_holding: 9.0       # while the gripper holds an object (0.5 kg: weight ~5 N, pasta9)
     admittance_contact_force: 3.0
     admittance_velocity_comp: [75.0, 35.0, 50.0]
     admittance_velocity_ff: 1.0            # hand-push (bilateral) demo: 0.0, with contact damping 300
