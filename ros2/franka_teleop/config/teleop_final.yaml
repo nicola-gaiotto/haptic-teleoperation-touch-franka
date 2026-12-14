@@ -11,15 +11,17 @@
 
 franka_teleop:
   ros__parameters:
-    workspace_half_size: [0.0, 0.0, 0.0]   # no box (the min_height floor of 0.10 m stays)
+    workspace_half_size: [0.0, 0.0, 0.0]   # no workspace box
+    min_height: -1.0                       # no table floor (lab 2026-12-14: pick a cloth from the table)
     dynamics_factor: 0.15                  # 0.25 gave joint_velocity_discontinuity (speed1)
     rate: 50.0                             # 100 Hz was noisier and less reliable (speed3/4)
     state_rate: 100.0
     max_speed: 0.5
     max_accel: 2.0
     impedance_max_offset: 0.02             # contact force bound ~ K * 0.02 + deadband
-    contact_force_limit: 15.0
+    contact_force_limit: 0.0               # off; the admittance bounds the contact force (~13 N)
     gripper_enabled: true
+    gripper_force: 60.0                    # [N] grasp force (default 20; lab 2026-12-14, cloth)
     admittance_mass: 3.0                   # > 0: second-order admittance on
     admittance_damping: 50.0               # free motion
     admittance_contact_damping: 2000.0     # in contact: stable on the rigid cube (cube1)

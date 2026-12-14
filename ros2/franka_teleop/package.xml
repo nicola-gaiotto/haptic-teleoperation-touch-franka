@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>franka_teleop</name>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
   <description>
     Velocity teleoperation of the Franka Research 3 through the franky library: converts
     geometry_msgs/Twist commands (keyboard) or position targets (Touch, through

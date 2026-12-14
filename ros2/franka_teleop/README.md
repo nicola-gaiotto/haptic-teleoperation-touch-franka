@@ -12,11 +12,12 @@ results in [docs/10_final_system.md](../../docs/10_final_system.md).
 - Starts **disabled**: nothing moves until `true` is published on `/franka/enable`.
 - Speed limited to `max_speed` and franky `dynamics_factor` (defaults 2 cm/s and 5 %, for
   first tests; final configuration 0.5 m/s and 15 %).
-- Optional workspace box around the pose at enable time (`workspace_half_size`, off in the
-  final configuration) and a table floor `min_height` (0.10 m in the base frame).
+- No workspace limit by default: an optional box around the pose at enable time
+  (`workspace_half_size`) and an optional floor (`min_height`) are both off.
 - Each command is a 150 ms motion: if commands stop, the robot stops by itself.
-- Contact: second-order admittance on the FR3 external force estimate (`admittance_*`) and a
-  hard `contact_force_limit`.
+- Contact: second-order admittance on the FR3 external force estimate (`admittance_*`);
+  optional hard `contact_force_limit` (off in the final configuration). The FR3 collision
+  reflex stays active.
 - Any robot error disables the node; recovery only through `/franka/recover`.
 
 ## Install
