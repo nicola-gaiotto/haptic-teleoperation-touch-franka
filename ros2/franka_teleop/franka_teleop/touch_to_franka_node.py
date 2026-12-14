@@ -45,6 +45,13 @@ pp_deadband (mapping.coupling_force); needs /franka/pose at a high rate (franka_
 state_rate 100). The total is limited to max_force. fake_franka: no robot needed; the Franka position is wall_centre (for tests
 of the walls with the Touch only; nothing listens to /franka/target).
 
+Injected time delay (delay study, professor 2026-12-14): delay_forward [s] delays the target
+sent to the robot (Touch -> robot), delay_backward [s] delays the robot position used by the
+position-position coupling (robot -> Touch). Both 0 by default, at most 1 s, and can be changed
+live with `ros2 param set`. The undelayed target is always published on
+/touch_to_franka/target_local, so the effect of the delay can be measured from a bag. The clutch
+release and the stop on /franka/cmd_vel are never delayed.
+
 Parameters: see config/touch_to_franka.yaml.
 """
 import time
@@ -56,8 +63,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, String
 
-from franka_teleop.mapping import (ClutchMapping, ForceFeedback, StylusButtons, coupling_force,
-                                   limit_norm, wall_force)
+from franka_teleop.mapping import (ClutchMapping, DelayLine, ForceFeedback, StylusButtons,
+                                   coupling_force, limit_norm, wall_force)
 
 
 class TouchToFranka(Node):
@@ -105,6 +112,9 @@ class TouchToFranka(Node):
         # (0 = off). For the bilateral demo: stylus left free, robot pushed by hand.
         self.declare_parameter('clutch_double_click', 0.3)
         self.declare_parameter('gripper_topic', '/franka/gripper')
+        # Injected time delays [s] (0 = off, max 1 s): see the module docstring.
+        self.declare_parameter('delay_forward', 0.0)
+        self.declare_parameter('delay_backward', 0.0)
 
         self._map = ClutchMapping(float(self.get_parameter('scale').value),
                                   float(self.get_parameter('yaw_deg').value))
@@ -123,6 +133,8 @@ class TouchToFranka(Node):
         self._err_prev = None
         self._err_rate = [0.0, 0.0, 0.0]
         self._target_filt = None
+        self._fwd = DelayLine()      # local target -> robot
+        self._bwd = DelayLine()      # robot pose -> coupling force
 
         self.create_subscription(PoseStamped, '/touch/pose', self._on_touch, 10)
         self.create_subscription(PoseStamped, '/franka/pose', self._on_franka, 10)
@@ -132,6 +144,7 @@ class TouchToFranka(Node):
             Point, str(self.get_parameter('target_topic').value), 10)
         self._pub_stop = self.create_publisher(Twist, '/franka/cmd_vel', 10)
         self._pub_status = self.create_publisher(String, '/touch_to_franka/status', 10)
+        self._pub_local = self.create_publisher(Point, '/touch_to_franka/target_local', 10)
         self.create_subscription(Point, '/franka/workspace_centre', self._on_centre, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force', 10)
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
@@ -168,6 +181,13 @@ class TouchToFranka(Node):
 
     def _on_franka(self, msg):
         self._franka = (self._position(msg), time.monotonic())
+        if self._delay('delay_backward') > 0.0:
+            self._bwd.push(self._franka[1], self._franka[0])
+        else:
+            self._bwd.clear()
+
+    def _delay(self, name):
+        return min(1.0, max(0.0, float(self.get_parameter(name).value)))
 
     def _on_centre(self, msg):
         self._centre = ([msg.x, msg.y, msg.z], time.monotonic())
@@ -245,6 +265,7 @@ class TouchToFranka(Node):
                 return
             self._map.engage(self._touch[0], franka[0])
             self._target_filt = None
+            self._fwd.clear()
             if bool(self.get_parameter('force_feedback_enabled').value):
                 if not self._fresh(self._wrench, 'wrench_timeout'):
                     self._map.release()
@@ -284,6 +305,7 @@ class TouchToFranka(Node):
 
     def _release(self, reason):
         self._map.release()
+        self._fwd.clear()
         if self._buttons is not None:
             self._buttons.unlatch()
         self._ff.reset()
@@ -302,7 +324,18 @@ class TouchToFranka(Node):
             self._release('no recent /touch/pose')
             return
         x, y, z = self._filtered_target(self._map.target(self._touch[0]))
-        self._pub_target.publish(Point(x=x, y=y, z=z))
+        self._pub_local.publish(Point(x=x, y=y, z=z))
+        d_fwd = self._delay('delay_forward')
+        if d_fwd > 0.0:
+            now = time.monotonic()
+            self._fwd.push(now, (x, y, z))
+            sent = self._fwd.get(now, d_fwd)
+            if sent is not None:          # nothing to send during the first d_fwd seconds
+                xd, yd, zd = sent[0]
+                self._pub_target.publish(Point(x=xd, y=yd, z=zd))
+        else:
+            self._fwd.clear()
+            self._pub_target.publish(Point(x=x, y=y, z=z))
         walls = bool(self.get_parameter('walls_enabled').value)
         ff = bool(self.get_parameter('force_feedback_enabled').value)
         pp = bool(self.get_parameter('pp_enabled').value)
@@ -311,6 +344,11 @@ class TouchToFranka(Node):
         f = [0.0, 0.0, 0.0]
         if pp:
             franka = self._franka_sample()
+            d_bwd = self._delay('delay_backward')
+            if d_bwd > 0.0 and not bool(self.get_parameter('fake_franka').value):
+                old = self._bwd.get(time.monotonic(), d_bwd)
+                # Freshness is judged on the delayed stream: age minus the injected delay.
+                franka = None if old is None else (old[0], old[1] + d_bwd)
             if self._fresh(franka, 'pp_timeout'):
                 fc = coupling_force([x, y, z], franka[0],
                                     float(self.get_parameter('pp_stiffness').value),

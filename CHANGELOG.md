@@ -3,6 +3,13 @@
 All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
+## [Unreleased]
+### Added
+- touch_to_franka: injected time delays for the delay study (professor, 2026-12-14):
+  `delay_forward` (target to the robot) and `delay_backward` (robot position used by the
+  position-position coupling), in seconds, default 0, live with `ros2 param set`. The undelayed
+  target is published on `/touch_to_franka/target_local`. Untested on the robot.
+
 ## [1.0.2] - 2026-12-14 - Dead band while holding an object
 ### Added
 - franka_teleop: `admittance_deadband_holding` [N] (default 0 = same as
