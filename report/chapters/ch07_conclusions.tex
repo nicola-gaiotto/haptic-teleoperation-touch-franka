@@ -11,31 +11,35 @@ renders the contacts on the stylus.
 
 The force feedback follows the scheme of Pagliara et al.\ \citep{pagliara2024,pagliara2025}: an
 admittance on the robot and, on the master, a spring and damper on the position error rather than
-the measured force. The main difference is the force measurement. They use a force/torque sensor
-at the wrist of a UR10; here the contact force is the estimate of the FR3 from its joint torque
-sensors. This estimate drifts with the pose and with the velocity by a few newtons, so a dead band
+the measured force. The main difference is the force measurement. Their dental system has a
+force/torque sensor at the wrist of a UR10; here the contact force is the estimate of the FR3 from
+its joint torque sensors. This estimate drifts with the pose and with the velocity by a few newtons, so a dead band
 of \SI{5}{\newton} and a velocity compensation were needed. The dead band sets the smallest
 contact force the robot reacts to, and with the stiffness of the admittance it sets the steady
 contact force, 6 to \SI{13}{\newton} in the tests.
 
 In the terms of Lawrence \citep{lawrence1993}, the position--position coupling was chosen for
 stability rather than transparency. Direct reflection of the force estimate oscillated with a
-small dead band and pushed the stylus without any contact in fast motion
-(\cref{sec:force-feedback}). The coupling has neither problem, at the cost of a light drag in free
+small dead band, and its error of up to \SI{25}{\newton} in fast free motion would be felt as a
+contact that does not exist (\cref{sec:force-feedback}). The coupling has neither problem, at the cost of a light drag in free
 motion, which the operator feels as the tracking error of the robot.
 
 \section{Limitations}
 \begin{itemize}
   \item \emph{Speed against smoothness.} The robot is commanded from Python at
-        \SI{50}{\hertz}. Faster settings reduced the error but made the robot noisier and led to
+        \SI{50}{\hertz}. Faster settings reduced the error but made the motion jerkier and led to
         motion-generator reflexes (\cref{sec:eval-tracking}).
   \item \emph{Force sensing.} The contact forces in \cref{ch:eval} are the robot's own estimate;
         no independent measurement was made. The weight of a held object also appears in the
-        estimate, and the dead band used while holding (\SI{9}{\newton}) covers objects up to
-        about 0.5--\SI{0.7}{\kilo\gram}.
-  \item \emph{Touch force.} The stylus renders at most about \SI{1.3}{\newton}, limited by the thermal
-        protection of the driver, which uses conservative limits chosen without a motor
-        temperature model. The force gain was calibrated only in the vertical direction.
+        estimate: with the \SI{9}{\newton} dead band used while holding, a
+        \SI{0.5}{\kilo\gram} bag could be carried, but heavier objects would need a model of
+        the load.
+  \item \emph{Touch force.} The stylus renders at most about \SI{1.3}{\newton}, against a
+        datasheet peak of \SI{3.3}{\newton}. The driver limits the requested force to
+        \SI{1.5}{\newton} and the motor command to 1600, and its thermal protection uses
+        conservative limits chosen without a model of the motor temperature. The force gain was
+        calibrated only in the vertical direction, and at \SI{1.5}{\newton} requested the scale
+        read \SI{12}{\percent} less.
   \item \emph{Orientation.} Only the position is teleoperated; the gimbal of the stylus is read
         but not used.
   \item \emph{Occasional reflexes.} A few \code{joint\_velocity\_discontinuity} reflexes in
@@ -43,7 +47,7 @@ motion, which the operator feels as the tracking error of the robot.
 \end{itemize}
 
 \section{Conclusions}
-The project reached the goal set at the start: a pick-and-place task carried out by
+The project reached its target application: a pick-and-place task carried out by
 teleoperating the FR3 with the Touch, with the contacts of the robot felt on the stylus. On the
 way, the Touch had to be made usable on Linux with a new USB driver, since the vendor library
 sent zero motor current, and calibrated for kinematics, gravity, friction and force. In the final
@@ -54,10 +58,10 @@ stylus follows the robot when the robot is pushed by hand.
 
 Four extensions would address the limitations above. A controller running in C++ at
 \SI{1}{\kilo\hertz} on \code{libfranka} would allow a true Cartesian impedance and faster
-tracking without the reflexes; it needs software that is not installed on the lab PC, so it was
-left out as agreed with the advisor. A wrist force/torque sensor, or at least the load of the held
+tracking without the reflexes. It needs software that is not installed on the lab PC, and the
+advisor had asked to use \code{franky}, so it was left for future work. A wrist force/torque sensor, or at least the load of the held
 object in the robot model, would allow smaller contact forces. Orientation teleoperation would use
-the gimbal of the Touch. Finally, the coupling tolerates less than \SI{25}{\milli\second} of extra delay in the
-robot-to-Touch direction when the stylus is free (\cref{sec:eval-delay}); a passivity-based
+the gimbal of the Touch. Finally, the coupling tolerates less than \SI{25}{\milli\second} of
+extra delay in the robot-to-Touch direction when the stylus is free (\cref{sec:eval-delay}); a passivity-based
 coupling, such as the wave variables reviewed by Hokayem and Spong \citep{hokayem2006}, would be
 the standard remedy.

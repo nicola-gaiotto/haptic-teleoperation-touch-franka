@@ -1,7 +1,8 @@
 \chapter{Experimental evaluation}\label{ch:eval}
 
-This chapter reports the measurements made on the final system in the lab, between 30 November
-and 14 December 2026.
+This chapter reports the measurements made in the lab between 30 November and 15 December 2026.
+Most of them use the final configuration of \cref{tab:final-config}; where an earlier setting is
+used for comparison, the recording is named.
 
 \section{Method}
 Each test was recorded with \code{ros2 bag record}: the stylus pose and buttons, the target sent
@@ -62,16 +63,17 @@ motion, up to \SI{0.27}{\metre\per\second} (\code{speed2\_1632}), the delay was
 
 More reactive settings were tried to reduce the error further (2026-12-07). A command rate of
 \SI{100}{\hertz} with a lighter admittance and a higher tracking gain reduced the delay to
-\SI{40}{\milli\second} and the RMS error to \SI{4.8}{\milli\metre}, but the robot was audibly
-noisier, and three of the five variants ended with a \code{joint\_velocity\_discontinuity}
-reflex. Every setting that made the reference react faster also passed more of the stylus noise
-and of the force-estimate noise to the robot. The final configuration keeps the smoother setting,
-which never stopped. \hypothesis{the limit comes from the command interface: a new Cartesian velocity
+\SI{40}{\milli\second} and the RMS error to \SI{4.8}{\milli\metre} (\code{speed3\_1647}), but
+the robot was noisier and jerkier, mostly from left to right, and three of the five variants
+ended with a \code{joint\_velocity\_discontinuity} reflex. In these recordings the reference of
+the robot also followed more of the small, fast movements of the hand: from left to right, between
+6 and \SI{12}{\hertz}, about twice as much as in the final setting. The final configuration keeps
+the smoother setting, which never stopped. \hypothesis{the limit comes from the command interface: a new Cartesian velocity
 motion is sent from Python every \SI{20}{\milli\second}, and the larger the change between two
 commands, the more likely the motion generator of the FR3 sees a discontinuity.}
 
-In the same session the clutch was released 36 times while the robot moved; the robot glided 3
-to \SI{8}{\milli\metre} and stopped, without a reflex.
+In \code{speed2\_1632} the clutch was released 36 times while the robot moved; each time the
+robot glided 3 to \SI{8}{\milli\metre} and stopped, without a reflex.
 
 \section{Contact with rigid objects}\label{sec:eval-contact}
 Contacts were made by holding the stylus below the surface of an object, so that the robot was
@@ -80,9 +82,10 @@ pushed into it. On a bin (\code{speed2\_1632}, 8 contacts) the steady force was
 \SI{12000}{\newton\per\metre} stiff, the steady force was 9--\SI{12}{\newton} with no bounce
 (\code{cube1\_1205}); with the contact damping at 300 instead of 2000 the robot bounced between
 15 and \SI{31}{\newton} at about \SI{3}{\hertz} and stopped with a collision reflex
-(\code{tforce2\_1150}). In contact the Touch rendered up to \SI{1.5}{\newton}, and the
-coupling stayed stable. \Cref{fig:contact-comparison} shows how the
-contact force changed with the approaches of \cref{tab:approaches}.
+(\code{tforce2\_1150}). In the bin contacts of the same recording the force sent to the Touch
+reached its limit of \SI{1.5}{\newton}, about \SI{1.3}{\newton} at the stylus, and the coupling
+stayed stable. \Cref{fig:contact-comparison} shows how the contact force changed with the
+approaches of \cref{tab:approaches}.
 
 \begin{figure}[htbp]
   \centering
@@ -167,8 +170,9 @@ stylus (backward), without delaying the clutch release. The recordings of 2026-1
 
 With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
 was the forward delay plus about \SI{40}{\milli\second}. The operator feels the delay as a drag on
-the stylus, which depends on the round-trip delay: \SI{100}{\milli\second} in one direction only
-gave about the same drag as \SI{50}{\milli\second} each way. Contacts with the bin stayed at 7 to
+the stylus, which grows with the delay. With \SI{100}{\milli\second} in one direction only the
+median drag was \SI{0.60}{\newton} (robot to Touch) and \SI{0.77}{\newton} (Touch to robot), of
+the same order as with 50 or \SI{100}{\milli\second} each way. Contacts with the bin stayed at 7 to
 \SI{14}{\newton} peak for every delay, because the contact is handled by the admittance on the
 robot, which is local and not delayed.
 
@@ -198,11 +202,12 @@ The delay matters most when the stylus is left free. In a release test the clutc
 the stylus pushed 5--\SI{7}{\centi\metre} by hand and released (\cref{fig:release}). Without
 delay all nine releases were stable. With 25 or \SI{50}{\milli\second} in the robot-to-Touch
 direction the stylus oscillated at about \SI{2.5}{\hertz}, $\pm\SI{6}{\centi\metre}$, with the
-stylus force saturated, and the second oscillation ended with a robot reflex. Doubling the
-damping $D_h$ to 3 left an oscillation in one of nine releases; halving the stiffness $K_h$ to
-\SI{50}{\newton\per\metre} made all 15 releases stable, at the cost of half the force felt in
-contact. This is the trade-off between stability and transparency described by Hokayem and Spong
-\citep{hokayem2006}.
+stylus force saturated, and the second oscillation ended with a robot reflex: the oscillating
+stylus moved the robot back and forth. Doubling the damping $D_h$ to 3 left one oscillation in
+nine releases, again followed by a reflex; halving the stiffness $K_h$ to
+\SI{50}{\newton\per\metre} made all 15 releases stable, but it also halves the force felt for the
+same position error. This is the trade-off between stability and transparency of
+\cref{ch:background} \citep{lawrence1993,hokayem2006}.
 
 \begin{figure}[htbp]
   \centering

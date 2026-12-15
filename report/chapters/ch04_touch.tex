@@ -12,7 +12,8 @@ The ROS~2 driver \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2}, tested at co
 configured \SI{1000}{\hertz}. The publishing timer was created with
 \code{std::chrono::seconds(1/publish\_rate)}, an integer division that equals zero, so the timer
 fired as fast as the executor could run it. Writing the period in microseconds,
-\code{std::chrono::microseconds(1000000/publish\_rate)}, gave the intended rate.
+\code{std::chrono::microseconds(1000000/publish\_rate)}, gave the intended rate
+(\cref{fig:topic-hz}).
 
 Moving the stylus along each direction and placing it in the inkwell, the holder on the base,
 showed that the position is in metres, in the frame \code{touch\_base} of \cref{sec:frames}, and

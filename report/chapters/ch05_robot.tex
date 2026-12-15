@@ -24,11 +24,12 @@ safety layer.
 The node was first tested in the \code{franky-sim} simulator on 2026-11-01 and then on the real
 FR3 on 2026-11-02, with the keyboard. A velocity of \SI{1}{\centi\metre\per\second} held for
 \SI{1}{\second} along each base axis moved the robot by 0.94 to \SI{1.00}{\centi\metre} in the
-commanded direction, which gave the base axes of \cref{sec:frames}. During one of the first runs
-the robot, \SI{0.63}{\metre} from its base, refused a command with \code{cannot start at
-singular pose}. Since then the node can first move the robot, slowly in joint space, to the
-Franka ``ready'' pose, with the end effector at $(0.307, 0.000, 0.487)$\,m, and every session
-starts from there.
+commanded direction, which gave the base axes of \cref{sec:frames}. In the same session the
+robot started \SI{0.63}{\metre} from its base; after the operator had moved it \SI{10}{\centi\metre}
+to the right and \SI{9}{\centi\metre} up, it refused the next command with \code{cannot start at
+singular pose}. \hypothesis{the arm was close to full extension.} Since then the node can first
+move the robot, slowly in joint space, to the Franka ``ready'' pose, with the end effector at
+$(0.307, 0.000, 0.487)$\,m, and every session starts from there.
 
 \section{From the stylus to the robot}\label{sec:mapping}
 The node \code{touch\_to\_franka} reads the stylus position $p_t$ and the robot position $p_f$
@@ -89,8 +90,13 @@ tolerance, so that any object narrower than the opening is accepted. For the bil
 where the stylus is left free while the robot is pushed by hand, a double click on button~1
 latches the clutch until the next press (\cref{fig:clutch}).
 
-\placeholder{Close-up photo of the stylus with the two buttons labelled (button~1 = clutch,
-button~2 = gripper).}
+\begin{figure}[htbp]
+  \centering
+  \photoslot{5cm}{Close-up of the stylus held in the hand, with the two buttons labelled:
+    button~1 (nearer the tip) = clutch, button~2 = gripper.}
+  \caption{The stylus buttons.}
+  \label{fig:stylus-buttons}
+\end{figure}
 
 \section{Reducing the delay}\label{sec:delay}
 In the first version \code{franka\_teleop} tracked the target with a proportional velocity loop,
@@ -175,17 +181,19 @@ force updated at \SI{50}{\hertz} made the free stylus tremble at about \SI{5}{\h
 
 The maximum force on the stylus was first \SI{0.7}{\newton}, set by the command limit of 600. With
 a peak limit of 1000, a test with constant forces held by hand showed that the thermal
-protection capped the most loaded motor after 1 to \SI{2}{\second} (\code{tforce}); with the limits raised to 1600 for the peak and 750 for the RMS, the
-stylus reached the \SI{1.5}{\newton} requested in contact (recording \code{tforce2}), about
-\SI{1.3}{\newton} as measured with the scale (\cref{sec:force-mode}). The datasheet gives
+protection capped the most loaded motor after 1 to \SI{2}{\second} (\code{tforce}). With the
+limits raised to 1600 for the peak and 750 for the RMS, the driver rendered the full
+\SI{1.5}{\newton} requested in contact without reaching the thermal cap (\code{tforce2}); the
+scale check of \cref{sec:force-mode} showed that this is about \SI{1.3}{\newton} at the stylus. The datasheet gives
 \SI{0.88}{\newton} continuous and \SI{3.3}{\newton} peak \citep{touchspec}.
 
 \section{Contact handling with an admittance}\label{sec:admittance}
-With the proportional loop a stylus held below a rigid object keeps pushing the robot into it. On
-a bin and on a rigid cube the contact force reached 15 to \SI{36}{\newton}, often ending with the
-collision reflex of the FR3 at about \SI{30}{\newton}. Since the Touch cannot render more than
-about \SI{1.5}{\newton}, it cannot stop the operator's hand, and the robot has to limit the force
-itself. \Cref{tab:approaches} lists what was tried.
+With the proportional loop a stylus held below the surface of an object keeps pushing the robot
+into it. On a rigid cube the force rose from 1 to \SI{30}{\newton} in half a second and the
+collision reflex of the FR3 stopped the robot (2026-11-20); on a bin, with a force limit of
+\SI{15}{\newton} already in place, it still reached 22 to \SI{30}{\newton} at high gain
+(\code{lag8}). Since the Touch cannot render more than about \SI{1.3}{\newton}, it cannot stop the
+operator's hand, and the robot has to limit the force itself. \Cref{tab:approaches} lists what was tried.
 
 \begin{table}[htbp]
   \centering\small
@@ -242,8 +250,9 @@ robot model does not include.}
 \section{Final configuration}\label{sec:final-config}
 \Cref{tab:final-config} lists the main parameters of the final system (2026-12-07, revised
 2026-12-14). They are stored in one file, \code{teleop\_final.yaml}, loaded after the default
-parameter file of each node. There is no workspace limit: the advisor and the supervisor asked for it to be removed,
-and the admittance bounds the contact force while the collision reflex of the FR3 stays active.
+parameter file of each node. There is no workspace limit: the advisor and the supervisor asked
+for it to be removed, and the admittance bounds the contact force while the collision reflex of
+the FR3 stays active.
 
 \begin{table}[htbp]
   \centering\small
@@ -262,6 +271,7 @@ and the admittance bounds the contact force while the collision reflex of the FR
     \code{touch\_to\_franka} & rate, scale & \SI{100}{\hertz}, 1 \\
     & coupling $K_h$, $D_h$, dead band & \SI{100}{\newton\per\metre}, \SI{1.5}{\newton\second\per\metre}, \SI{3}{\milli\metre} \\
     \code{touch\_raw\_driver} & force limit, command limit, RMS limit & \SI{1.5}{\newton}, 1600, 750 \\
+    & damping added in force mode & \SI{1.0}{\newton\second\per\metre} \\
     \bottomrule
   \end{tabularx}
 \end{table}

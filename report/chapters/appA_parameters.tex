@@ -2,8 +2,9 @@
 
 The first value column is the default in the parameter file of the package; the second is the
 value in \code{teleop\_final.yaml}, the overlay used for the final measurements, where it differs.
-The main parameters of \code{franka\_teleop} are in \cref{tab:final-config}; all of them are
-described in the README of the package.
+Every parameter can be changed while the node runs with \code{ros2 param set} (\cref{sec:params}).
+The comments in the YAML files and the README of each package describe the parameters not listed
+here.
 
 \begin{longtable}{@{}lllp{6.2cm}@{}}
   \caption{Parameters of \code{touch\_raw\_driver} (\code{config/touch\_raw\_driver.yaml}).}
@@ -54,7 +55,7 @@ described in the README of the package.
   \bottomrule
   \endfoot
   \code{scale} & 1.0 & & $s$ in \cref{eq:mapping} \\
-  \code{yaw\_deg} & 0 & & $\psi$ in \cref{eq:mapping} \\
+  \code{yaw\_deg} & 0 & & rotation of the stylus displacement about $z$; 0 because the frames are aligned (\cref{sec:frames}) \\
   \code{rate} & 100 & & Hz; 50 in the first tests \\
   \code{touch\_timeout} & 0.1 & & s; release when \topic{/touch/pose} is older \\
   \code{franka\_timeout} & 0.5 & & s; \topic{/franka/pose} must be newer to engage \\
@@ -69,4 +70,53 @@ described in the README of the package.
   \code{pp\_deadband} & 0.003 & & m \\
   \code{pp\_rate\_filter\_tau} & 0.02 & & s; low-pass of $\dot e$ \\
   \code{max\_force} & 1.0 & 1.5 & N; limit of the force sent to the Touch \\
+  \code{walls\_enabled} & false & & virtual walls at the workspace box (first tests) \\
+  \code{force\_feedback\_enabled} & false & & direct force reflection (\cref{sec:force-feedback}) \\
+  \code{delay\_forward} & 0 & & s; delay added to the target sent to the robot (\cref{sec:eval-delay}) \\
+  \code{delay\_backward} & 0 & & s; delay added to the robot pose used for the stylus force \\
+\end{longtable}
+
+\begin{longtable}{@{}lllp{6.2cm}@{}}
+  \caption{Main parameters of \code{franka\_teleop} (\code{config/franka\_teleop.yaml}).}
+  \label{tab:franka-params}\\
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Final & Meaning \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{robot\_ip} & empty & & FCI address, \code{172.16.0.2} in the lab (given on the command line) \\
+  \code{simulate} & false & & true: \code{franky-sim} instead of the robot \\
+  \code{go\_home} & false & & true: move slowly to the ready pose at start-up \\
+  \code{rate} & 20 & 50 & Hz; rate of the velocity motions \\
+  \code{state\_rate} & 20 & 100 & Hz; rate of \topic{/franka/pose} and \topic{/franka/status} \\
+  \code{dynamics\_factor} & 0.05 & 0.15 & fraction of the joint velocity, acceleration and jerk limits \\
+  \code{max\_speed} & 0.02 & 0.5 & m/s; end-effector speed limit \\
+  \code{max\_accel} & 2 & & m/s$^2$; limit on the change of the commanded velocity \\
+  \code{workspace\_half\_size} & 0, 0, 0 & & m; box around the pose at enable (0 = no limit) \\
+  \code{min\_height} & $-1$ & & m; lowest $z$ allowed (negative = off) \\
+  \code{position\_gain} & 3 & & 1/s; $k_p$ of the proportional loop, used only without admittance \\
+  \code{contact\_force\_limit} & 10 & 0 & N; contact limit of \cref{tab:approaches} (0 = off) \\
+  \code{impedance\_max\_offset} & 0.03 & 0.02 & m; target kept this close to $x_r$ \\
+  \code{admittance\_mass} & 0 & 3 & kg; $M$ (0 = no admittance) \\
+  \code{admittance\_stiffness} & 400 & & N/m; $K$ \\
+  \code{admittance\_damping} & 50 & & N\,s/m; $D_0$ in free motion \\
+  \code{admittance\_contact\_damping} & 0 & 2000 & N\,s/m; $D$ in contact (0 = same as $D_0$) \\
+  \code{admittance\_contact\_force} & 2 & 3 & N above the dead band at which $D$ is fully the contact value \\
+  \code{admittance\_deadband} & 2 & 5 & N \\
+  \code{admittance\_deadband\_holding} & 0 & 9 & N; dead band while the gripper holds an object (0 = same) \\
+  \code{admittance\_filter\_tau} & 0.03 & & s; low-pass of the force \\
+  \code{admittance\_velocity\_comp} & 0, 0, 0 & 75, 35, 50 & N\,s/m; velocity term removed from the force estimate \\
+  \code{admittance\_velocity\_comp\_max} & 3 & & N; cap of that term \\
+  \code{admittance\_velocity\_ff} & 0 & 1 & $\alpha$ in \cref{eq:admittance}; 0 for the hand-push demonstration \\
+  \code{admittance\_ff\_filter\_tau} & 0.03 & & s; low-pass of $\dot p^\ast$ \\
+  \code{admittance\_tracking\_gain} & 2 & & 1/s; $k_t$ \\
+  \code{admittance\_max\_jerk} & 100 & & m/s$^3$; jerk limit of $x_r$ \\
+  \code{gripper\_enabled} & false & true & Franka Hand on \topic{/franka/gripper} \\
+  \code{gripper\_force} & 20 & 60 & N; grasp force \\
+  \code{force\_thresholds} & 30 & & N; collision thresholds passed to the robot \\
 \end{longtable}

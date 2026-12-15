@@ -38,16 +38,17 @@ and a stiff position or velocity controller tracks $x_r$. Admittance control sui
 offer a position or velocity interface, but it needs a measurement or estimate of the contact
 force $f_{\mathrm{env}}$.
 
-Pagliara et al.\ use exactly this combination in a teleoperation system with a Touch as master
-\citep{pagliara2024,pagliara2025}: the slave, a UR10 with a force/torque sensor at the wrist,
-runs an admittance controller, and the force displayed on the Touch is a virtual spring and
-damper on the error between master and slave positions, $f_h = K_h e + D_h \dot e$, rather than
-the measured contact force. The robot-side controller of this project follows the same scheme
-(\cref{sec:admittance}), with the difference that the FR3 has no wrist sensor and the contact force
+Pagliara et al.\ \citep{pagliara2024} combine an admittance-controlled slave with a
+\emph{virtualised} force feedback: the force displayed on the master is computed from the motion
+error of the slave, not from the measured contact force. In a later system for dental procedures
+\citep{pagliara2025} the master is a Touch and the slave a UR10 with a force/torque sensor at the
+wrist; the force on the Touch is a spring and a damper on the error between master and slave
+positions, $f_h = K_h e + D_h \dot e$. The controller of this project follows the same scheme
+(\cref{sec:admittance}), with one difference: the FR3 has no wrist sensor, so $f_{\mathrm{env}}$
 is the estimate computed by the robot from its joint torque sensors.
 
 \section{The 3D Systems Touch}\label{sec:touch}
-The Touch (\cref{fig:touch-kinematics}) belongs to the family of desktop impedance-type haptic
+The Touch (\cref{fig:touch-kinematics,fig:touch-photo}) belongs to the family of desktop impedance-type haptic
 devices that started with the PHANToM \citep{massie1994}. A stylus is held by a gimbal at the end
 of a two-link arm that rotates about a vertical base axis. Encoders on the three arm joints give
 the position of the gimbal centre, and three potentiometers in the gimbal give the stylus
