@@ -26,7 +26,7 @@ Special assignment (10 ECTS) at **Aalto University**, supervised by Prof. Shanka
 | Delay robot vs stylus | 60–70 ms on all three axes |
 | Tracking error in free motion | 5.2 mm RMS at up to 0.20 m/s (9.0 mm at up to 0.27 m/s) |
 | Contact with a bin / a rigid cube | steady at about 6 N / 9–12 N, no oscillation |
-| Force felt on the stylus | up to 1.5 N |
+| Force felt on the stylus | up to about 1.3 N (1.5 N commanded) |
 | Demo run | 255 s with tracking, clutch and pick and place, no robot fault |
 
 ![Tracking of the stylus by the FR3](docs/media/final_A_tracking_timeseries.png)

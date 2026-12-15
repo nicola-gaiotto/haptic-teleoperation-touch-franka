@@ -228,3 +228,35 @@ class StylusButtons:
             grip_event = self.gripper_closed
         self._prev = (clutch, grip)
         return clutch_event, grip_event
+
+
+class DelayLine:
+    """Constant time delay for a stream of samples (lab 2026-12-14, delay study).
+
+    push(t, value) stores a sample received at time t; get(now, delay) returns the newest
+    sample received at least `delay` seconds before `now` as (value, t), or None if there is
+    none yet. Older samples are dropped as they become unreachable."""
+
+    def __init__(self):
+        self._buf = []
+
+    def clear(self):
+        self._buf = []
+
+    def push(self, t, value):
+        self._buf.append((t, value))
+
+    def get(self, now, delay):
+        limit = now - max(0.0, delay)
+        i = -1
+        for k, (t, _) in enumerate(self._buf):
+            if t <= limit:
+                i = k
+            else:
+                break
+        if i < 0:
+            return None
+        if i > 0:
+            del self._buf[:i]
+        t, value = self._buf[0]
+        return value, t
