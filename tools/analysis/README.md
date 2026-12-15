@@ -4,6 +4,7 @@
 |---|---|
 | `teleop_tracking_report.py [seconds]` | Records target, stylus pose and motor commands during keyboard teleoperation; prints lag, off-axis error (e.g. drop in z), settling time and motor saturation for each motion; saves `~/touch_tracking.png`. |
 | `final_tracking_figures.py <bag> <out_dir>` | Free-motion tracking of a Touch -> FR3 recording (button held, no contact): delay per axis, error vs speed, error distribution; figures A, B, C of [docs/10](../../docs/10_final_system.md). No ROS needed. |
+| `delay_figures.py <dir> <out_dir>` | Time-delay study (lab 2026-12-15): robot lag, stylus drag and tracking error per injected delay, tracking and oscillation examples, release test; figures of the "Time delay" section of [docs/10](../../docs/10_final_system.md). Needs the `dly_*` and `rel_*` bag folders in `<dir>`. No ROS needed. |
 | `touch_franka_bag_report.py <bag.db3> [...] --centre x y z [--labels ...] [--plot out.pdf]` | Reads Touch -> Franka rosbags (sqlite3, no ROS needed); prints topic rates, target-stylus offset, lag per axis, error to the box-clipped target, robot and stylus speed; optional comparison plot (one column per bag). |
 
 Run `teleop_tracking_report.py` while `touch_teleop` is running with the motors ON (mode position). Requires
