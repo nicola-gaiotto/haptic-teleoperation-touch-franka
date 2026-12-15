@@ -168,3 +168,25 @@ def test_stylus_buttons_no_latch_when_disabled():
     assert b.update([1, 0], 1.1) == (True, None)
     assert not b.latched
     assert b.update([0, 0], 1.2) == (False, None)
+
+
+def test_delay_line_returns_sample_older_than_delay():
+    from franka_teleop.mapping import DelayLine
+    d = DelayLine()
+    for k in range(10):                 # samples at 0.00, 0.01, ..., 0.09 s
+        d.push(k * 0.01, k)
+    assert d.get(0.05, 0.1) is None     # nothing is 0.1 s old yet
+    v, t = d.get(0.095, 0.05)           # newest sample at or before 0.045 s
+    assert v == 4 and abs(t - 0.04) < 1e-12
+    v, _ = d.get(0.2, 0.05)
+    assert v == 9
+
+
+def test_delay_line_zero_delay_gives_newest():
+    from franka_teleop.mapping import DelayLine
+    d = DelayLine()
+    d.push(0.0, 'a')
+    d.push(0.01, 'b')
+    assert d.get(0.01, 0.0)[0] == 'b'
+    d.clear()
+    assert d.get(1.0, 0.0) is None
