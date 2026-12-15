@@ -33,7 +33,7 @@ motion, which the operator feels as the tracking error of the robot.
         no independent measurement was made. The weight of a held object also appears in the
         estimate, and the dead band used while holding (\SI{9}{\newton}) covers objects up to
         about 0.5--\SI{0.7}{\kilo\gram}.
-  \item \emph{Touch force.} The stylus renders at most \SI{1.5}{\newton}, limited by the thermal
+  \item \emph{Touch force.} The stylus renders at most about \SI{1.3}{\newton}, limited by the thermal
         protection of the driver, which uses conservative limits chosen without a motor
         temperature model. The force gain was calibrated only in the vertical direction.
   \item \emph{Orientation.} Only the position is teleoperated; the gimbal of the stylus is read
@@ -49,7 +49,7 @@ way, the Touch had to be made usable on Linux with a new USB driver, since the v
 sent zero motor current, and calibrated for kinematics, gravity, friction and force. In the final
 system the robot follows the stylus 60--\SI{70}{\milli\second} behind, with a tracking error of
 \SI{5.2}{\milli\metre} RMS at up to \SI{0.2}{\metre\per\second}. Contacts with a bin and a rigid
-cube stay steady at 6 to \SI{12}{\newton} with up to \SI{1.5}{\newton} on the stylus, and the
+cube stay steady at 6 to \SI{12}{\newton} with up to about \SI{1.3}{\newton} on the stylus, and the
 stylus follows the robot when the robot is pushed by hand.
 
 Four extensions would address the limitations above. A controller running in C++ at
@@ -57,6 +57,7 @@ Four extensions would address the limitations above. A controller running in C++
 tracking without the reflexes; it needs software that is not installed on the lab PC, so it was
 left out as agreed with the advisor. A wrist force/torque sensor, or at least the load of the held
 object in the robot model, would allow smaller contact forces. Orientation teleoperation would use
-the gimbal of the Touch. Finally, the time-delay study requested by the supervisor
-(\cref{sec:eval-delay}) will show how much delay the coupling tolerates before it becomes
-unstable.
+the gimbal of the Touch. Finally, the coupling tolerates less than \SI{25}{\milli\second} of extra delay in the
+robot-to-Touch direction when the stylus is free (\cref{sec:eval-delay}); a passivity-based
+coupling, such as the wave variables reviewed by Hokayem and Spong \citep{hokayem2006}, would be
+the standard remedy.

@@ -160,10 +160,54 @@ photos of the objects used: bin, cube, cloth, bag of pasta.}
 
 \section{Effect of time delay}\label{sec:eval-delay}
 At the meeting of 14 December 2026 the supervisor asked how the system behaves when a small
-communication delay is added in each direction, increased step by step. For this study a
-version of the coupling node was prepared that delays the target sent to the robot and,
-separately, the robot position used for the force on the stylus, without delaying the clutch
-release.
+communication delay is added in each direction. The coupling node was extended to delay the
+target sent to the robot (forward) and, separately, the robot position used for the force on the
+stylus (backward), without delaying the clutch release. The recordings of 2026-12-15 are named
+\code{dly\_FFF\_BBB}, with the two delays in milliseconds, and \code{rel\_*}.
 
-\placeholder{Time-delay study: forward and backward delays tested, tracking error, contact
-force, stylus force and stability for each delay, with plots.}
+With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
+was the forward delay plus about \SI{40}{\milli\second}. The operator feels the delay as a drag on
+the stylus, which depends on the round-trip delay: \SI{100}{\milli\second} in one direction only
+gave about the same drag as \SI{50}{\milli\second} each way. Contacts with the bin stayed at 7 to
+\SI{14}{\newton} peak for every delay, because the contact is handled by the admittance on the
+robot, which is local and not delayed.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Free motion with the same delay injected in both directions.}
+  \label{tab:delay}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Delay each way [ms] & 0 & 25 & 50 & 100 & 150 & 200 \\
+    \midrule
+    Robot lag behind the stylus [ms] & 40 & 70 & 90 & 140 & 200 & 250 \\
+    Drag on the stylus, median [N] & 0.22 & 0.53 & 0.52 & 0.70 & 1.25 & 1.5 (limit) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{delay_R1_effect.pdf}
+  \caption{Effect of the injected delay on the robot lag and on the drag felt on the stylus
+    (2026-12-15).}
+  \label{fig:delay-effect}
+\end{figure}
+
+The delay matters most when the stylus is left free. In a release test the clutch was latched,
+the stylus pushed 5--\SI{7}{\centi\metre} by hand and released (\cref{fig:release}). Without
+delay all nine releases were stable. With 25 or \SI{50}{\milli\second} in the robot-to-Touch
+direction the stylus oscillated at about \SI{2.5}{\hertz}, $\pm\SI{6}{\centi\metre}$, with the
+stylus force saturated, and the second oscillation ended with a robot reflex. Doubling the
+damping $D_h$ to 3 left an oscillation in one of nine releases; halving the stiffness $K_h$ to
+\SI{50}{\newton\per\metre} made all 15 releases stable, at the cost of half the force felt in
+contact. This is the trade-off between stability and transparency described by Hokayem and Spong
+\citep{hokayem2006}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{delay_R5_release_test.pdf}
+  \caption{Release test with the free stylus (2026-12-15): outcome for each delay and coupling
+    setting.}
+  \label{fig:release}
+\end{figure}

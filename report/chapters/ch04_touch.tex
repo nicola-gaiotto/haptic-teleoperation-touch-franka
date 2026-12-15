@@ -252,8 +252,10 @@ direction was calibrated; that joint~0 has the same gain is an assumption.
   \label{fig:force-calib}
 \end{figure}
 
-\placeholder{Kitchen-scale check at 0.7, 1.0 and \SI{1.5}{\newton} with the final command limit
-(up/down procedure).}
+A second check on 2026-12-15, with the final command limit and increasing steps only, gave
+\SI{0.65}{\newton} for \SI{0.7}{\newton} requested, \SI{1.05}{\newton} for \SI{1.0}{\newton} and
+\SI{1.32}{\newton} for \SI{1.5}{\newton}. The largest force the stylus renders is therefore about
+\SI{1.3}{\newton}.
 
 \section{Keyboard teleoperation and visualisation}\label{sec:keyboard}
 The third step was to move the stylus continuously with the computer keyboard, using the
