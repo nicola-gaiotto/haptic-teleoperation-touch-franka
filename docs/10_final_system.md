@@ -2,7 +2,7 @@
 
 **Status (lab, 2026-12-07):** bilateral teleoperation of the FR3 with the Touch works end to
 end: the robot follows the stylus with about 60–70 ms of delay, contacts with a bin and a
-rigid cube are stable, the operator feels the contact on the stylus (up to 1.5 N), the
+rigid cube are stable, the operator feels the contact on the stylus (1.5 N commanded, about 1.3 N measured), the
 stylus buttons work as clutch and gripper toggle, and pushing the robot by hand moves the
 stylus. The demo video was recorded with this configuration (255 s, no robot fault).
 
@@ -50,7 +50,7 @@ overlay loaded after each node's own parameter file. The main ones:
 | franka_teleop | `gripper_force` | 60 N | firmer grasp of a cloth (default 20 N; lab 2026-12-14) |
 | franka_teleop | `workspace_half_size`, `min_height`, `contact_force_limit` | off | no workspace limit (tutor 2026-11-24; lab 2026-12-14: a cloth is picked from the table) |
 | touch_to_franka | `pp_stiffness`, `pp_damping`, `pp_deadband`, `rate` | 100 N/m, 1.5 N s/m, 3 mm, 100 Hz | no stylus tremble (bil3) |
-| touch_to_franka / driver | `max_force`, `max_delta`, `rms_limit` | 1.5 N, 1600, 750 | more force in contact (tforce2: 1.5 N reached) |
+| touch_to_franka / driver | `max_force`, `max_delta`, `rms_limit` | 1.5 N, 1600, 750 | more force in contact (tforce2: 1.5 N commanded; kitchen scale 2026-12-15: about 1.3 N real) |
 
 For the hand-push (bilateral) demo use `admittance_velocity_ff:=0.0` and
 `admittance_contact_damping:=300.0`: with 2000 the robot yields only about 1 cm/s to a push,
@@ -151,7 +151,7 @@ comes from the delay.
 | speed2_1632 | 8 contacts on a bin | steady 6.3 N, peak 15.8 N |
 | cube1_1205 | contacts on a rigid cube (≈ 12000 N/m), contact damping 2000 | steady 9–12 N, no bounce |
 | tforce2_1150 | same cube, contact damping 300 | bounce 15 → 31 N at about 3 Hz, collision reflex |
-| tforce2_1150 | Touch force in contact | 1.5 N reached (robot 11–14 N), stable |
+| tforce2_1150 | Touch force in contact | 1.5 N commanded (robot 11–14 N), stable |
 | latch1_1144 | double click, 8 hand pushes (13–22 N) | stylus follows 91–99 % of the robot motion |
 | bil3_1130 | hand pushes, stylus free | stylus follows 92–97 %, no tremble |
 | pasta5_1135 / pasta9_1153 (2026-12-14) | pick and place of a 0.5 kg bag of pasta | see "Heavier objects" below |
@@ -195,6 +195,47 @@ after a successful grasp and returns to 5 N when the gripper opens. The cost whi
 contact bound about 17 N instead of 13 N. Objects heavier than about 0.7 kg need a higher
 value (weight in N plus about 3 N).
 
+## Time delay (2026-12-15)
+
+Requested by the professor (2026-12-14): small delays injected in both directions with
+`touch_to_franka` `delay_forward` (target to the robot) and `delay_backward` (robot position
+used by the stylus force), on top of the delay of the system itself (about 40 ms with the
+final configuration). Recordings `dly_FFF_BBB` (forward/backward in ms) and `rel_*`.
+
+Same delay each way (free motion, 20–40 s per recording):
+
+| Injected each way [ms] | 0 | 25 | 50 | 100 | 150 | 200 |
+|---|---|---|---|---|---|---|
+| Robot lag behind the stylus [ms] | 40 | 70 | 90 | 140 | 190 | 250 |
+| Drag felt on the stylus, median [N] | 0.22 | 0.53 | 0.52 | 0.70 | 1.25 | 1.5 (limit) |
+
+- The robot lag is the injected forward delay plus 40 ms. The operator feels the delay as a
+  drag on the stylus, which depends on the round-trip delay: 100 ms only forward or only
+  backward gives about the same drag as 50 ms each way.
+- Contacts with the bin stay at 7–14 N peak for every delay: the contact is handled by the
+  admittance on the robot, which is local and not delayed.
+
+![Effect of the delay](media/delay_R1_effect.png)
+
+Release test (clutch latched, stylus pushed 5–7 cm by hand and released):
+
+| Configuration | Pushes | Result |
+|---|---|---|
+| no delay | 9 | all stable |
+| 25 ms robot → Touch | about 6 | 2 oscillations (2.5 Hz, ±6 cm, stylus force saturated), the second triggered a robot reflex |
+| 50 ms robot → Touch | about 7 | the same |
+| 50 ms, `pp_damping` 3 (instead of 1.5) | 9 | 8 stable, then an oscillation and a reflex |
+| 50 ms, `pp_stiffness` 50 N/m (instead of 100) | 15 | all stable |
+
+With the stylus left free, the coupling tolerates less than 25 ms of extra delay in the
+robot → Touch direction. More damping helps little; a softer coupling spring removes the
+oscillation but halves the force felt in contact (stability versus transparency, as
+discussed by Hokayem and Spong 2006). The robot reflexes in these tests followed the stylus
+oscillation, which moved the robot back and forth. Passivity-based coupling (wave variables)
+would be the standard remedy and is left as future work.
+
+![Release test](media/delay_R5_release_test.png)
+
 ## Limitations and future work
 
 - **Faster, smoother tracking.** A controller running in C++ at 1 kHz on libfranka (for
@@ -207,8 +248,11 @@ value (weight in N plus about 3 N).
 - **Payload.** The held object is not in the robot model, so its weight is seen as an
   external force; the dead band while holding (9 N) covers about 0.5–0.7 kg. Setting the
   load in the robot model, or a wrist F/T sensor, would remove this.
-- **Touch force.** The rendered force is limited to 1.5 N by the motor thermal limits
-  (device specification: 3.3 N peak, 0.88 N continuous).
+- **Touch force.** The force is capped at 1.5 N commanded (motor command and thermal
+  limits; device specification: 3.3 N peak, 0.88 N continuous). Kitchen-scale check
+  (2026-12-15, stylus flat on the scale, two passes, increasing steps only): 0.7 N → 0.65 N,
+  1.0 N → 1.05 N, 1.5 N → 1.32 N; at 0.4 N the joint friction (about 0.15 N) dominates
+  (0.26 N). The real maximum is therefore about 1.3 N.
 - **Orientation.** Only the position is teleoperated; the stylus orientation is not used.
 - **Occasional reflex.** A few `joint_velocity_discontinuity` reflexes in earlier sessions
   have no identified cause; after one, recover with the node disabled and restart from the
