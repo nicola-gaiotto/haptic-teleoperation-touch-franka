@@ -206,7 +206,7 @@ Same delay each way (free motion, 20–40 s per recording):
 
 | Injected each way [ms] | 0 | 25 | 50 | 100 | 150 | 200 |
 |---|---|---|---|---|---|---|
-| Robot lag behind the stylus [ms] | 40 | 70 | 90 | 140 | 190 | 250 |
+| Robot lag behind the stylus [ms] | 40 | 70 | 90 | 140 | 200 | 250 |
 | Drag felt on the stylus, median [N] | 0.22 | 0.53 | 0.52 | 0.70 | 1.25 | 1.5 (limit) |
 
 - The robot lag is the injected forward delay plus 40 ms. The operator feels the delay as a
@@ -235,6 +235,8 @@ oscillation, which moved the robot back and forth. Passivity-based coupling (wav
 would be the standard remedy and is left as future work.
 
 ![Release test](media/delay_R5_release_test.png)
+
+Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags> <out_dir>`.
 
 ## Limitations and future work
 
