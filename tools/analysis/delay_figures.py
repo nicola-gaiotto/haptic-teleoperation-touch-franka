@@ -24,6 +24,7 @@ plt = ft.plt
 ft.TOPICS = ('/touch/buttons', '/franka/pose', '/franka/wrench_ext', '/touch/force',
              '/touch_to_franka/target_local')
 ft.DECODERS['geometry_msgs/msg/Vector3Stamped'] = ft._stamped_3d
+plt.rcParams['axes.axisbelow'] = True
 BLUE, ORANGE, GREY = '#0072B2', '#E69F00', '#888888'
 
 
