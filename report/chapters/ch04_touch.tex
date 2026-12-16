@@ -8,8 +8,8 @@ software could read the device but not drive its motors.
 \section{Reading the pose with the vendor software}\label{sec:pose}
 The ROS~2 driver \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2}, tested at commit
 \code{7a13541}, reads the device through the OpenHaptics HD API and publishes the pose on
-\topic{/phantom/pose}. \code{ros2 topic hz} reported about \SI{18000}{\hertz} instead of the
-configured \SI{1000}{\hertz}. The publishing timer was created with
+\topic{/phantom/pose}. \code{ros2 topic hz} reported 17\,000 to \SI{18000}{\hertz} instead of
+the configured \SI{1000}{\hertz}. The publishing timer was created with
 \code{std::chrono::seconds(1/publish\_rate)}, an integer division that equals zero, so the timer
 fired as fast as the executor could run it. Writing the period in microseconds,
 \code{std::chrono::microseconds(1000000/publish\_rate)}, gave the intended rate
@@ -24,9 +24,18 @@ axis change applied to the position, millimetres in a message documented in metr
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{4.5cm}{Screenshot of \code{ros2 topic hz /phantom/pose} before (about
-    \SI{18000}{\hertz}) and after the fix (about \SI{1000}{\hertz}), side by side.}
-  \caption{Publishing rate of the third-party driver before and after the timer fix.}
+  \begin{subfigure}[b]{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{photos/phantom_pose_hz_before_crop.png}
+    \caption{Commit \code{7a13541}.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{photos/phantom_pose_hz_after_crop.png}
+    \caption{With the timer fix.}
+  \end{subfigure}
+  \caption{Output of \code{ros2 topic hz /phantom/pose} for the third-party driver, measured
+    again on the laptop on 2026-12-16: 16\,860 to \SI{18030}{\hertz} before the fix, 999.96 to
+    \SI{1000.07}{\hertz} with a standard deviation of the period of about \SI{0.1}{\milli\second}
+    after it.}
   \label{fig:topic-hz}
 \end{figure}
 
