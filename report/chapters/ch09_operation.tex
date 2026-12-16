@@ -125,7 +125,7 @@ peaks at impact can be higher, up to \SI{16}{\newton} on the bin. The topic \top
 \paragraph{Shutting down.} Release button~1 and disable the robot (second line of terminal~5).
 Stop terminals 4 and 3 with Ctrl+C. Hold the stylus, switch the Touch motors off
 (\code{/touch/enable} false) and put the stylus in the inkwell; then stop the driver with Ctrl+C,
-which sends zero current before exiting. Finally lock the robot in Desk.
+which sends zero current before exiting. Finally, in Desk, lock the joints and deactivate FCI.
 
 \section{Recording and analysing a session}\label{sec:recording}
 Every result in Part~\ref{part:report} comes from a recording made with \code{ros2 bag record} in
