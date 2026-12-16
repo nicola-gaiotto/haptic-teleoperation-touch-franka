@@ -58,6 +58,7 @@ Default speed: 0.5 (teleop units) × `linear_scale` 0.05 = **2.5 cm/s** forward/
 | Parameter | Default | Meaning |
 |---|---|---|
 | `workspace_min` / `workspace_max` | (−0.08, −0.06, −0.05) / (0.08, 0.06, 0.08) m | the target never leaves this box |
+| `show_workspace` | false | draw the box in RViz (the limit applies either way) |
 | `max_lead` | 0.02 m | along the commanded axes, the target is never more than 2 cm ahead of the real stylus |
 | `cmd_timeout` | 0.55 s | no key for this long → stop |
 | `resync_distance` | 0.015 m | a new motion restarts from the real stylus position only if the old target is farther than this (stylus moved by hand, motors disabled) |
@@ -108,7 +109,7 @@ Instead of the keyboard terminal, the control panel can be used with the **arrow
 
 | Tool | What it shows | Command |
 |---|---|---|
-| **RViz 3D view** | the **3D model of the Touch** moving like the real one, seen from the operator, with the teleop target (orange sphere) and the workspace (light blue box) | started by the launch file (`rviz:=false` to skip) |
+| **RViz 3D view** | the **3D model of the Touch** moving like the real one, seen from the operator, with the teleop target (orange sphere); the workspace box (light blue) only with `show_workspace:=true` | started by the launch file (`rviz:=false` to skip) |
 | **Control panel** (`touch_dashboard`) | stylus position in mm; buttons motors ON/OFF, position/float, STOP; speed; **arrow keys** (left/right, forward/back) and W/S (up/down): the motion lasts exactly while the key is held | started by the launch file (`dashboard:=false` to skip) |
 
 ### 3D model
