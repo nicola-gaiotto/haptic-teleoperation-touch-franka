@@ -27,7 +27,7 @@ here.
   \code{friction\_pos} & 84, 86, 93 & & friction feed-forward, positive direction (50\,\% of the friction of \cref{sec:friction}) \\
   \code{friction\_neg} & 97, 86, 93 & & friction feed-forward, negative direction \\
   \code{friction\_err\_scale} & 30 & & counts; smoothing of the friction term near the target \\
-  \code{max\_delta} & 600 & 1600 & command limit; hard limit in the code 600 until 24 November 2026, then 1000, now 1600 \\
+  \code{max\_delta} & 600 & 1600 & command limit; hard limit in the code first 600, then 1000, now 1600 \\
   \code{max\_ref\_speed} & 1000 & & reference speed limit, counts/s \\
   \code{vel\_filter\_alpha} & 0.2 & & low-pass factor of the joint velocity \\
   \code{publish\_rate} & 100 & & Hz \\
@@ -60,7 +60,7 @@ here.
   \code{touch\_timeout} & 0.1 & & s; release when \topic{/touch/pose} is older \\
   \code{franka\_timeout} & 0.5 & & s; \topic{/franka/pose} must be newer to engage \\
   \code{buttons\_enabled} & false & true & use the stylus buttons \\
-  \code{clutch\_button} & 0 & & button~1, nearer the tip \\
+  \code{clutch\_button} & 0 & & button~1, the dark one \\
   \code{gripper\_button} & 1 & & button~2 \\
   \code{clutch\_double\_click} & 0.3 & & s; double click latches the clutch (0 = off) \\
   \code{target\_filter\_tau} & 0 & & s; low-pass of the target (0 = off) \\

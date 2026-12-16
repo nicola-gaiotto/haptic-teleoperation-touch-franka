@@ -33,7 +33,7 @@ axis change applied to the position, millimetres in a message documented in metr
     \caption{With the timer fix.}
   \end{subfigure}
   \caption{Output of \code{ros2 topic hz /phantom/pose} for the third-party driver, measured
-    again on the laptop on 2026-12-16: 16\,860 to \SI{18030}{\hertz} before the fix, 999.96 to
+    again on the laptop: 16\,860 to \SI{18030}{\hertz} before the fix, 999.96 to
     \SI{1000.07}{\hertz} with a standard deviation of the period of about \SI{0.1}{\milli\second}
     after it.}
   \label{fig:topic-hz}
@@ -238,7 +238,7 @@ at most \SI{20}{\newton\per\second}, and returns to zero if no new value arrives
 \SI{0.1}{\second}. With the stylus free, \SI{0.8}{\newton} along $+x$, $+y$ and $+z$ moved it
 right, away from the operator and up.
 
-The first value of $k_F$ was an estimate. On 2026-11-20 I measured it with a kitchen scale of
+The first value of $k_F$ was an estimate. I measured it with a kitchen scale of
 \SI{1}{\gram} resolution: the stylus lay on the plate under the gimbal centre and the driver
 pushed it down with increasing and then decreasing forces (\cref{fig:force-calib}). Going up,
 friction subtracts from the force on the plate; going down, it adds; the mean of the two cancels
@@ -257,12 +257,12 @@ direction was calibrated; that joint~0 has the same gain is an assumption.
     \includegraphics[width=\linewidth]{force_calibration.pdf}
     \caption{Measured against requested force.}
   \end{subfigure}
-  \caption{Calibration of the force gain (2026-11-20, two passes). The forces were requested
+  \caption{Calibration of the force gain (two passes). The forces were requested
     with the estimated gain 2000; the slope 0.295 gives $k_F = 2000/0.295 \approx 6780$.}
   \label{fig:force-calib}
 \end{figure}
 
-A second check on 2026-12-15, with the final command limit and increasing steps only, gave
+A second check at the end of the project, with the final command limit and increasing steps only, gave
 \SI{0.65}{\newton} for \SI{0.7}{\newton} requested, \SI{1.05}{\newton} for \SI{1.0}{\newton} and
 \SI{1.32}{\newton} for \SI{1.5}{\newton}. The largest force the stylus renders is therefore about
 \SI{1.3}{\newton}.
@@ -292,7 +292,7 @@ the stylus position, switches the motors and the mode, and moves the stylus with
 at a speed set with a slider. The model is the URDF of the vendor driver of \cref{sec:pose}; its elbow joint is rotated by
 \SI{-1.5}{\radian} instead of $-\pi/2$, which placed the stylus up to \SI{1}{\centi\metre} away
 from the measured position, and correcting this offset brought the two within
-\SI{1}{\milli\metre}. The advisor accepted this step on 28 October 2026.
+\SI{1}{\milli\metre}.
 
 \begin{figure}[htbp]
   \centering
@@ -304,7 +304,6 @@ from the measured position, and correcting this offset brought the two within
     \includegraphics[height=6cm]{photos/touch_control_panel.png}
     \caption{Control panel.}
   \end{subfigure}
-  \caption{Graphical interface of the keyboard teleoperation of the Touch (screenshots of
-    2026-12-16).}
+  \caption{Graphical interface of the keyboard teleoperation of the Touch.}
   \label{fig:gui}
 \end{figure}

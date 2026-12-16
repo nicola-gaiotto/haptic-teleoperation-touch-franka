@@ -28,7 +28,7 @@ program at a time can open it.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.8\linewidth]{photos/lab_setup.jpg}
-  \caption{The teleoperation setup in the lab (16 December 2026): the FR3 with the Franka Hand
+  \caption{The teleoperation setup in the lab: the FR3 with the Franka Hand
     and, on the same table, the Touch. The emergency stop is shown in \cref{fig:objects}.}
   \label{fig:lab-setup}
 \end{figure}
@@ -90,7 +90,7 @@ The Touch position is expressed in a frame \code{touch\_base} with $x$ to the op
 $y$ forward (away from the operator, towards the device) and $z$ up, in metres, with the origin
 near the centre of the workspace. It is the frame of the ROS~2 driver used in \cref{sec:pose},
 kept unchanged so that the two drivers can be compared directly. The robot base frame
-(\code{fr3\_link0}) was measured on 2026-11-02 by commanding \SI{1}{\centi\metre\per\second} for
+(\code{fr3\_link0}) was measured by commanding \SI{1}{\centi\metre\per\second} for
 \SI{1}{\second} along each base axis and watching from the operator's chair: $+x$ moved the
 gripper to the operator's right, $+y$ away from the operator and $+z$ up. The two frames
 therefore have the same orientation, and the mapping of \cref{sec:mapping} needs no rotation.

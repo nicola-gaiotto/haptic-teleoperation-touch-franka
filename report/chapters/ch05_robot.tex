@@ -21,8 +21,8 @@ itself. A speed limit, the \code{franky} dynamics factor (a fraction of the join
 acceleration and jerk limits of the FR3) and the collision thresholds of the robot complete the
 safety layer.
 
-The node was first tested in the \code{franky-sim} simulator on 2026-11-01 and then on the real
-FR3 on 2026-11-02, with the keyboard. A velocity of \SI{1}{\centi\metre\per\second} held for
+The node was first tested in the \code{franky-sim} simulator and then on the real
+FR3, with the keyboard. A velocity of \SI{1}{\centi\metre\per\second} held for
 \SI{1}{\second} along each base axis moved the robot by 0.94 to \SI{1.00}{\centi\metre} in the
 commanded direction, which gave the base axes of \cref{sec:frames}. In the same session the
 robot started \SI{0.63}{\metre} from its base; after the operator had moved it \SI{10}{\centi\metre}
@@ -83,7 +83,7 @@ In the first tests the clutch was a ROS topic set from a terminal, which needed 
 the keyboard and did not stop the robot when the operator let go of the stylus. The two stylus
 buttons were not decoded by the driver, so a script recorded the USB reports while each button
 was pressed: they are bit~0 of bytes 23 and 25 of report~11, and the driver now publishes them.
-Button~1, nearer the tip, is the clutch and must be held while moving, so that the robot stops as
+Button~1, the dark one nearer the gimbal, is the clutch and must be held while moving, so that the robot stops as
 soon as the operator lets go, as in the system of Omarali et al.\ \citep{omarali2019}. Button~2
 toggles the gripper: \code{franka\_teleop} grasps with a target width of zero and a wide
 tolerance, so that any object narrower than the opening is accepted. For the bilateral tests,
@@ -96,23 +96,22 @@ latches the clutch until the next press (\cref{fig:clutch}).
     \node[anchor=south west,inner sep=0] (img) at (0,0)
       {\includegraphics[height=6cm]{photos/stylus_buttons.jpg}};
     \begin{scope}[x={(img.south east)},y={(img.north west)}]
-      \photolabel[anchor=west]{(1.06,0.70)}{(0.40,0.62)}{button~2: gripper}
-      \photolabel[anchor=west]{(1.06,0.50)}{(0.40,0.565)}{button~1: clutch}
+      \photolabel[anchor=west]{(1.06,0.70)}{(0.40,0.62)}{button~1: clutch}
+      \photolabel[anchor=west]{(1.06,0.50)}{(0.40,0.565)}{button~2: gripper}
     \end{scope}
   \end{tikzpicture}
-  \caption{The stylus buttons (16 December 2026). Button~1, nearer the tip, is the clutch;
+  \caption{The stylus buttons. Button~1, the dark one, is the clutch;
     button~2 opens and closes the gripper.}
   \label{fig:stylus-buttons}
 \end{figure}
 
 \section{Reducing the delay}\label{sec:delay}
 In the first version \code{franka\_teleop} tracked the target with a proportional velocity loop,
-$v = k_p (p^\ast - p_f)$, limited in speed. In the first Touch $\rightarrow$ FR3 test
-(2026-11-17), with $k_p = \SI{3}{\per\second}$ and a speed limit of 2 or
+$v = k_p (p^\ast - p_f)$, limited in speed. In the first Touch $\rightarrow$ FR3 test, with $k_p = \SI{3}{\per\second}$ and a speed limit of 2 or
 \SI{5}{\centi\metre\per\second}, the target followed the stylus with a constant offset (standard
 deviation below \SI{0.12}{\milli\metre}), but the robot lagged 1.1 to \SI{1.5}{\second} behind it
 with the lower limit and \SI{0.33}{\second}, the time constant $1/k_p$, with the higher one. The
-advisor and the supervisor judged this too slow for the intended use (2026-11-24).
+advisor and the supervisor judged this too slow for the intended use.
 
 All the causes were parameters chosen for the first safe tests (\cref{tab:delay-params}). Raising
 them, however, made the robot stop several times with the \code{libfranka} reflex
@@ -128,7 +127,7 @@ limits, and starting every session from the ready pose removed these cases. With
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Parameters of \code{franka\_teleop} that set the delay (2026-11-24).}
+  \caption{Parameters of \code{franka\_teleop} that set the delay.}
   \label{tab:delay-params}
   \begin{tabular}{@{}lccl@{}}
     \toprule
@@ -146,7 +145,7 @@ limits, and starting every session from the ready pose removed these cases. With
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.9\linewidth]{teleop_latency.png}
+  \includegraphics[width=0.9\linewidth]{teleop_latency.pdf}
   \caption{Robot $x$ position and target from the stylus before (top, $k_p = 3$, speed limit
     \SI{5}{\centi\metre\per\second}) and after the tuning of \cref{tab:delay-params} (bottom).}
   \label{fig:latency}
@@ -162,7 +161,7 @@ To render forces, the driver runs in \code{force} mode (\cref{sec:force-mode}) a
 
 \paragraph{Direct force reflection.} The FR3 estimates the external force at the end effector
 from its joint torque sensors. The first scheme sent this estimate, scaled down and with a dead
-band, to the stylus (2026-11-17 to 11-20). The directions were right, and a contact with a rigid
+band, to the stylus. The directions were right, and a contact with a rigid
 cube was felt on the stylus without oscillation once a dead band of \SI{2}{\newton} and damping on
 the stylus were added. Two problems remained. The estimate is not zero in free motion: it changes
 with the pose by 3--\SI{4}{\newton} and reached 11--\SI{25}{\newton} without any contact during
@@ -184,7 +183,7 @@ while the stylus moves on, and the growing error pushes the stylus back. When th
 pushed by hand, the error pulls the stylus along. A first setting with a stiffer spring and the
 force updated at \SI{50}{\hertz} made the free stylus tremble at about \SI{5}{\hertz}; updating at
 \SI{100}{\hertz} with a shorter filter reduced the tremble by a factor of three (recordings
-\code{bil2}, \code{bil3}, 2026-12-07).
+\code{bil2}, \code{bil3}).
 
 The maximum force on the stylus was first \SI{0.7}{\newton}, set by the command limit of 600. With
 a peak limit of 1000, a test with constant forces held by hand showed that the thermal
@@ -197,14 +196,14 @@ scale check of \cref{sec:force-mode} showed that this is about \SI{1.3}{\newton}
 \section{Contact handling with an admittance}\label{sec:admittance}
 With the proportional loop a stylus held below the surface of an object keeps pushing the robot
 into it. On a rigid cube the force rose from 1 to \SI{30}{\newton} in half a second and the
-collision reflex of the FR3 stopped the robot (2026-11-20); on a bin, with a force limit of
+collision reflex of the FR3 stopped the robot; on a bin, with a force limit of
 \SI{15}{\newton} already in place, it still reached 22 to \SI{30}{\newton} at high gain
 (\code{lag8}). Since the Touch cannot render more than about \SI{1.3}{\newton}, it cannot stop the
 operator's hand, and the robot has to limit the force itself. \Cref{tab:approaches} lists what was tried.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Approaches tried for contact with rigid objects (2026-11-20 to 12-01).}
+  \caption{Approaches tried for contact with rigid objects.}
   \label{tab:approaches}
   \begin{tabularx}{\linewidth}{@{}lXl@{}}
     \toprule
@@ -255,8 +254,7 @@ the lab:
 robot model does not include.}
 
 \section{Final configuration}\label{sec:final-config}
-\Cref{tab:final-config} lists the main parameters of the final system (2026-12-07, revised
-2026-12-14). They are stored in one file, \code{teleop\_final.yaml}, loaded after the default
+\Cref{tab:final-config} lists the main parameters of the final system. They are stored in one file, \code{teleop\_final.yaml}, loaded after the default
 parameter file of each node. There is no workspace limit: the advisor and the supervisor asked
 for it to be removed, and the admittance bounds the contact force while the collision reflex of
 the FR3 stays active.

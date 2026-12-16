@@ -74,28 +74,37 @@ def velocity(p, tau=0.03):
 
 
 # ---------------------------------------------------------------- contact comparison
+CONTACT_RUNS = [
+    ('imp4_1731', (50, 85), 'imp4: velocity loop + libfranka Cartesian impedance, K = 500 N/m'),
+    ('adm1_1754', (54, 89), 'adm1: first-order admittance, D = 100 N s/m'),
+    ('adm6_1557', (55, 90), 'adm6: second-order admittance + velocity compensation'),
+    ('speed2_1632', (80, 115), 'speed2: final configuration (contact damping 2000 N s/m)'),
+]
+
+
 def fig_contact(root, out):
-    runs = [
-        ('imp4_1731', 'imp4: velocity loop + libfranka Cartesian impedance K = 500 N/m'),
-        ('imp5_1742', 'imp5: as imp4, max speed 5 cm/s, target within 1 cm'),
-        ('adm1_1754', 'adm1: first-order admittance (D 100 N s/m)'),
-        ('adm6_1557', 'adm6: second-order admittance + velocity compensation'),
-    ]
-    fig, axes = plt.subplots(len(runs), 1, figsize=(6.3, 7.2))
-    for ax, (name, title) in zip(axes, runs):
+    """Bin contacts with four control schemes, same 35 s window length for each."""
+    fig, axes = plt.subplots(len(CONTACT_RUNS), 1, figsize=(6.3, 6.4), sharex=True)
+    for ax, (name, (t0, t1), title) in zip(axes, CONTACT_RUNS):
         d = bag(root, name, ['/franka/wrench_ext', '/touch/buttons'])
         w = d['/franka/wrench_ext']
         f = env_force(w)
-        shade_clutch(ax, d['/touch/buttons'])
-        ax.plot(w[:, 0], f[:, 2], color=BLUE, lw=0.7, label='vertical force $F_z$')
+        b = d['/touch/buttons'].copy()
+        b[:, 0] -= t0
+        shade_clutch(ax, b)
+        m = (w[:, 0] >= t0) & (w[:, 0] <= t1)
+        ax.plot(w[m, 0] - t0, f[m, 2], color=BLUE, lw=0.8)
         ax.axhline(10, color=GREY, ls='--', lw=0.7)
-        ax.set_ylim(-20, 40)
-        ax.set_xlim(w[0, 0], w[-1, 0])
+        ax.set_ylim(-5, 35)
+        ax.set_xlim(0, t1 - t0)
         ax.set_title(title, loc='left')
-        ax.set_ylabel('force [N]')
+        ax.set_ylabel('$F_z$ [N]')
+        if name.startswith('imp4'):
+            k = np.argmax(np.where(m, f[:, 2], -np.inf))
+            ax.annotate('collision reflex', xy=(w[k, 0] - t0, f[k, 2]),
+                        xytext=(w[k, 0] - t0 - 11, 27), fontsize=7, color='#555555',
+                        arrowprops=dict(arrowstyle='->', color='#555555', lw=0.7))
     axes[-1].set_xlabel('time [s]')
-    axes[0].text(0.99, 0.92, 'shaded: clutch held; dashed: 10 N', transform=axes[0].transAxes,
-                 ha='right', va='top', fontsize=7, color='#555555')
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'contact_comparison.pdf'))
     plt.close(fig)
@@ -210,21 +219,28 @@ def fig_velocity_bias(root, out):
 
 
 # ---------------------------------------------------------------- pick and place
-def fig_pick(root, out):
+def fig_pick(root, out, window=(180, 255)):
+    """One pick-and-place cycle of pick1_1642: position from the start of the window."""
     d = bag(root, 'pick1_1642', ['/franka/pose', '/touch/buttons', '/franka/gripper'])
-    p, b, g = d['/franka/pose'], d['/touch/buttons'], d['/franka/gripper']
-    fig, ax = plt.subplots(figsize=(6.3, 2.4))
+    p, b, g = d['/franka/pose'], d['/touch/buttons'].copy(), d['/franka/gripper']
+    t0, t1 = window
+    b[:, 0] -= t0
+    m = (p[:, 0] >= t0) & (p[:, 0] <= t1)
+    fig, ax = plt.subplots(figsize=(6.3, 2.6))
     shade_clutch(ax, b)
+    p0 = p[m][0, 1:4]
     for k in range(3):
-        ax.plot(p[:, 0], p[:, 1 + k], color=(BLUE, ORANGE, AQUA)[k], lw=0.8, label='xyz'[k])
+        ax.plot(p[m, 0] - t0, (p[m, 1 + k] - p0[k]) * 100, color=(BLUE, ORANGE, AQUA)[k],
+                lw=1.0, label='xyz'[k])
     for t, closed in g:
-        ax.axvline(t, color='#333333' if closed else GREY, ls='-' if closed else ':', lw=0.8)
-    ax.set_xlim(p[0, 0], p[-1, 0])
+        if t0 <= t <= t1:
+            ax.axvline(t - t0, color='#333333', ls='-' if closed else ':', lw=0.9)
+            ax.text(t - t0 + 0.6, 0.97, 'grasp' if closed else 'release', fontsize=7,
+                    color='#333333', va='top', transform=ax.get_xaxis_transform())
+    ax.set_xlim(0, t1 - t0)
     ax.set_xlabel('time [s]')
-    ax.set_ylabel('end-effector position [m]')
-    ax.plot([], [], color='#333333', label='gripper close')
-    ax.plot([], [], color=GREY, ls=':', label='gripper open')
-    ax.legend(ncol=5, frameon=False, loc='upper center', bbox_to_anchor=(0.5, 1.18))
+    ax.set_ylabel('end-effector displacement [cm]')
+    ax.legend(ncol=3, frameon=False, loc='upper center', bbox_to_anchor=(0.5, 1.16))
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'pick_and_place.pdf'))
     plt.close(fig)
@@ -265,6 +281,8 @@ def main():
     fig_calibration(a.calib, a.out)
     import make_figures_extra as extra          # hand push, free-motion compensation, tracking
     extra.fig_hand_push(a.bags, a.out)
+    extra.fig_latency(a.bags, a.out)
+    print('final tracking (RMS, max mm):', extra.fig_tracking_final(a.bags, a.out))
     print('free motion (raw median, comp median, raw>5N, comp>5N, vmax):', extra.fig_free_motion(a.bags, a.out))
     print('tracking adm6 18-48 s (median, p95 mm):', extra.fig_tracking(a.bags, a.out))
 

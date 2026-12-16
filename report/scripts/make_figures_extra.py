@@ -109,6 +109,65 @@ def fig_tracking(root, out, name='adm6_1557', window=(18, 48)):
     return np.median(err[sel]), np.percentile(err[sel], 95)
 
 
+# ---------------------------------------------------------------- delay before / after tuning
+def fig_latency(root, out, before=('lag1_1145', 149.5), after=('lag7_1228', 58.0), span=20.0):
+    """x of the stylus target and of the robot before and after the tuning of the delay.
+    The 'after' window is chosen so that the target never reaches the workspace box of lag7."""
+    fig, axes = plt.subplots(2, 1, figsize=(6.3, 4.2))
+    titles = ('Before: $k_p$ = 3 1/s, speed limit 5 cm/s (lag1)',
+              'After: $k_p$ = 15 1/s, speed limit 0.5 m/s, 50 Hz (lag7)')
+    for ax, (name, t0), title in zip(axes, (before, after), titles):
+        d = bag(root, name, ['/franka/pose', '/franka/target'])
+        p, tg = d['/franka/pose'], d['/franka/target']
+        mp = (p[:, 0] >= t0) & (p[:, 0] <= t0 + span)
+        mt = (tg[:, 0] >= t0) & (tg[:, 0] <= t0 + span)
+        ax.plot(tg[mt, 0] - t0, tg[mt, 1] * 100, color=BLUE, lw=1.4, alpha=0.6,
+                label='target (stylus)')
+        ax.plot(p[mp, 0] - t0, p[mp, 1] * 100, color=ORANGE, lw=1.0, ls=(0, (4, 2)),
+                label='robot')
+        ax.set_xlim(0, span)
+        ax.set_ylabel('$x$ [cm]')
+        ax.set_title(title, loc='left')
+    axes[0].legend(frameon=False, loc='upper right')
+    axes[1].set_xlabel('time [s]')
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, 'teleop_latency.pdf'))
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------- final configuration tracking
+def fig_tracking_final(root, out, name='video_1709', window=(187.4, 197.8)):
+    """Clutch hold with the most stylus travel in video_1709, from the press: displacement of
+    target and robot on each axis (same origin), and the distance between them."""
+    d = bag(root, name, ['/franka/pose', '/franka/target'])
+    p, tg = d['/franka/pose'], d['/franka/target']
+    m = (tg[:, 0] >= window[0] - 0.05) & (tg[:, 0] <= window[1] + 0.05)
+    g = np.arange(tg[m, 0][0], tg[m, 0][-1], 0.01)
+    T = np.column_stack([np.interp(g, tg[:, 0], tg[:, i]) for i in (1, 2, 3)])
+    R = np.column_stack([np.interp(g, p[:, 0], p[:, i]) for i in (1, 2, 3)])
+    t, o = g - g[0], T[0]
+    fig, axs = plt.subplots(2, 1, figsize=(6.3, 3.6), sharex=True,
+                            gridspec_kw={'height_ratios': [2.2, 1]})
+    for i, c in enumerate((BLUE, ORANGE, AQUA)):
+        axs[0].plot(t, (T[:, i] - o[i]) * 100, color=c, lw=1.4, alpha=0.45)
+        axs[0].plot(t, (R[:, i] - o[i]) * 100, color=c, lw=1.0, ls=(0, (4, 2)))
+        axs[0].plot([], [], color=c, lw=1.4, label='xyz'[i])
+    axs[0].plot([], [], color='k', lw=1.4, alpha=0.45, label='stylus (target)')
+    axs[0].plot([], [], color='k', lw=1.0, ls=(0, (4, 2)), label='robot')
+    axs[0].set_ylabel('displacement [cm]')
+    axs[0].legend(ncol=5, frameon=False, loc='upper center', bbox_to_anchor=(0.5, 1.16))
+    e = np.linalg.norm(R - T, axis=1) * 1000
+    axs[1].plot(t, e, color='#555555', lw=0.8)
+    axs[1].set_ylabel('error [mm]')
+    axs[1].set_xlabel('time from the clutch press [s]')
+    axs[1].set_ylim(0, 20)
+    axs[1].set_xlim(0, t[-1])
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, 'tracking_final.pdf'))
+    plt.close(fig)
+    return float(np.sqrt(np.mean(e ** 2))), float(e.max())
+
+
 if __name__ == '__main__':
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)

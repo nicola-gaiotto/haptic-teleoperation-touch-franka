@@ -1,6 +1,6 @@
 \chapter{Experimental evaluation}\label{ch:eval}
 
-This chapter reports the measurements made in the lab between 30 November and 15 December 2026.
+This chapter reports the measurements made in the lab.
 Most of them use the final configuration of \cref{tab:final-config}; where an earlier setting is
 used for comparison, the recording is named.
 
@@ -21,7 +21,7 @@ No external force sensor was available, so the contact forces are those estimate
 which has an error of a few newtons in motion (\cref{sec:admittance}).
 
 \section{Free-motion tracking}\label{sec:eval-tracking}
-In the recording \code{video\_1709} (2026-12-07), 33 seconds of free motion in 17 segments,
+In the recording \code{video\_1709}, 33 seconds of free motion in 17 segments,
 with the stylus moving at up to \SI{0.20}{\metre\per\second}, the robot followed the stylus with a
 delay of \SI{60}{\milli\second} on all three axes (\cref{tab:tracking}, \cref{fig:tracking}). The
 error grows with the stylus speed, about \SI{43}{\milli\second} times the speed plus
@@ -47,9 +47,10 @@ motion, up to \SI{0.27}{\metre\per\second} (\code{speed2\_1632}), the delay was
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.85\linewidth]{final_A_tracking_timeseries.png}
-  \caption{Target from the stylus and robot position during the clutch hold with the most stylus
-    travel in \code{video\_1709}, and the distance between them.}
+  \includegraphics[width=0.9\linewidth]{tracking_final.pdf}
+  \caption{The clutch hold with the most stylus travel in \code{video\_1709}, from the press:
+    displacement of the target from the stylus (solid) and of the robot (dashed) on each axis,
+    and the distance between them.}
   \label{fig:tracking}
 \end{figure}
 
@@ -61,7 +62,7 @@ motion, up to \SI{0.27}{\metre\per\second} (\code{speed2\_1632}), the delay was
   \label{fig:delay-speed}
 \end{figure}
 
-More reactive settings were tried to reduce the error further (2026-12-07). A command rate of
+More reactive settings were tried to reduce the error further. A command rate of
 \SI{100}{\hertz} with a lighter admittance and a higher tracking gain reduced the delay to
 \SI{40}{\milli\second} and the RMS error to \SI{4.8}{\milli\metre} (\code{speed3\_1647}), but
 the robot was noisier and jerkier, mostly from left to right, and three of the five variants
@@ -85,15 +86,15 @@ pushed into it (\cref{fig:objects}). On a bin (\code{speed2\_1632}, 8 contacts) 
 (\code{tforce2\_1150}). In the bin contacts of the same recording the force sent to the Touch
 reached its limit of \SI{1.5}{\newton}, about \SI{1.3}{\newton} at the stylus, and the coupling
 stayed stable. \Cref{fig:contact-comparison} shows how the contact force changed with the
-approaches of \cref{tab:approaches}.
+approaches of \cref{tab:approaches}, up to the final configuration.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{contact_comparison.pdf}
-  \caption{Vertical force of the environment on the robot in four recordings with bin contacts
-    (estimate, bias of the first second removed). \code{imp4} ends in a collision reflex;
-    \code{adm1} and \code{adm6} stay flat in contact. Positive peaks are contacts, negative values
-    hand pushes.}
+  \caption{Vertical force of the environment on the robot during bin contacts, \SI{35}{\second}
+    of four recordings (estimate, bias of the first second removed). Shaded: clutch held; dashed:
+    \SI{10}{\newton}. \code{imp4} ends in a collision reflex; with the admittance the force
+    stays near its steady value in contact.}
   \label{fig:contact-comparison}
 \end{figure}
 
@@ -112,7 +113,7 @@ approaches of \cref{tab:approaches}.
     \caption{The Franka Hand on the lid of the bin, with the operator holding the stylus.}
     \label{fig:contact-bin}
   \end{subfigure}
-  \caption{Objects used in the contact and pick-and-place tests (16 December 2026).}
+  \caption{Objects used in the contact and pick-and-place tests.}
   \label{fig:objects}
 \end{figure}
 
@@ -132,9 +133,9 @@ dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the sty
     \toprule
     Recording & Pushes & Force & Stylus motion / robot motion \\
     \midrule
-    \code{bil3\_1130} (2026-12-07) & 6 & -- & 92--\SI{97}{\percent} \\
-    \code{latch1\_1144} (2026-12-07) & 8 & 13--\SI{22}{\newton} & 91--\SI{99}{\percent} \\
-    \code{bilvideo\_1213} (2026-12-14) & 12 & 11--\SI{23}{\newton} & 84--\SI{99}{\percent} in 10 of 12 \\
+    \code{bil3\_1130} & 6 & -- & 92--\SI{97}{\percent} \\
+    \code{latch1\_1144} & 8 & 13--\SI{22}{\newton} & 91--\SI{99}{\percent} \\
+    \code{bilvideo\_1213} & 12 & 11--\SI{23}{\newton} & 84--\SI{99}{\percent} in 10 of 12 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -142,7 +143,7 @@ dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the sty
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.6\linewidth]{hand_push.pdf}
-  \caption{Two hand pushes on the end effector (\code{adm6}, 2026-12-01): vertical force against
+  \caption{Two hand pushes on the end effector (\code{adm6}): vertical force against
     displacement. Dashed: steady-state model $d + K|\Delta z|$ with the dead band
     $d = \SI{5}{\newton}$ and $K = \SI{400}{\newton\per\metre}$.}
   \label{fig:hand-push}
@@ -156,28 +157,29 @@ dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the sty
   \begin{subfigure}[b]{0.49\linewidth}
     \includegraphics[width=\linewidth]{photos/hand_push_2.jpg}
   \end{subfigure}
-  \caption{Two frames, \SI{18}{\second} apart, of a hand-push video (16 December 2026): the
+  \caption{Two frames, \SI{18}{\second} apart, of a hand-push video: the
     operator moves the end effector by hand and the stylus, left free, follows the robot.}
   \label{fig:hand-push-video}
 \end{figure}
 
 \section{Pick and place}\label{sec:eval-pick}
-The buttons were first used on 30 November (\code{pick1\_1642}, \SI{685}{\second}): 42 clutch
+The buttons were first used in \code{pick1\_1642} (\SI{685}{\second}): 42 clutch
 holds, 10 gripper commands alternating between close and open, one per press, and four
 pick-and-place cycles in which the objects were grasped, carried and released
-(\cref{fig:pick}). The demo of the final system (\code{video\_1709}, \SI{255}{\second}) combined
+(\cref{fig:pick} shows one of them). The demo of the final system (\code{video\_1709}, \SI{255}{\second}) combined
 free motion, 22 clutch presses and a pick and place, without any robot fault; the estimated
 external force stayed below \SI{7.9}{\newton}.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{pick_and_place.pdf}
-  \caption{Session \code{pick1\_1642} (2026-11-30): end-effector position, clutch holds with
-    button~1 (shaded) and gripper commands with button~2.}
+  \caption{One pick-and-place cycle of \code{pick1\_1642}: end-effector displacement, clutch
+    holds with button~1 (shaded), grasp and release with button~2.}
   \label{fig:pick}
 \end{figure}
 
-On 14 December the cloth of \cref{fig:objects-set} was picked from the table (the same task, filmed on 16 December, is in \cref{fig:pick-sequence}), which needed the workspace limit removed and a
+With the final configuration the cloth of \cref{fig:objects-set} was picked from the table
+(\cref{fig:pick-sequence}), which needed the workspace limit removed and a
 gripper force of \SI{60}{\newton}, and a \SI{0.5}{\kilo\gram} bag of pasta was moved. The force
 estimate has no model of the held object, so the weight of the bag appeared as an external force
 of \SI{6.5}{\newton} median while carrying (\code{pasta9\_1153}). With the dead band at
@@ -206,16 +208,16 @@ is now applied automatically while the gripper holds an object.
     \includegraphics[width=\linewidth]{photos/pick_release.jpg}
     \caption{Release.}
   \end{subfigure}
-  \caption{Pick and place of the cloth, frames from a video of 16 December 2026. The operator
+  \caption{Pick and place of the cloth, frames from a video. The operator
     holds the stylus on the right; button~2 closes and opens the gripper.}
   \label{fig:pick-sequence}
 \end{figure}
 
 \section{Effect of time delay}\label{sec:eval-delay}
-At the meeting of 14 December 2026 the supervisor asked how the system behaves when a small
+After the final demonstration the supervisor asked how the system behaves when a small
 communication delay is added in each direction. The coupling node was extended to delay the
 target sent to the robot (forward) and, separately, the robot position used for the force on the
-stylus (backward), without delaying the clutch release. The recordings of 2026-12-15 are named
+stylus (backward), without delaying the clutch release. The recordings are named
 \code{dly\_FFF\_BBB}, with the two delays in milliseconds, and \code{rel\_*}.
 
 With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
@@ -243,8 +245,7 @@ robot, which is local and not delayed.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{delay_R1_effect.pdf}
-  \caption{Effect of the injected delay on the robot lag and on the drag felt on the stylus
-    (2026-12-15).}
+  \caption{Effect of the injected delay on the robot lag and on the drag felt on the stylus.}
   \label{fig:delay-effect}
 \end{figure}
 
@@ -262,7 +263,8 @@ same position error. This is the trade-off between stability and transparency of
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{delay_R5_release_test.pdf}
-  \caption{Release test with the free stylus (2026-12-15): outcome for each delay and coupling
-    setting.}
+  \caption{Release test: left-right position of the free stylus and of the robot without delay,
+    with \SI{50}{\milli\second} from robot to Touch, and with the same delay and
+    $K_h = \SI{50}{\newton\per\metre}$.}
   \label{fig:release}
 \end{figure}
