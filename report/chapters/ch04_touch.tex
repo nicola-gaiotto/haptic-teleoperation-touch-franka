@@ -279,7 +279,7 @@ within \SI{2}{\milli\metre} as soon as the key was released.
 
 The interface has two windows (\cref{fig:gui}). A small control panel shows the stylus position,
 switches the motors and the mode, and moves the stylus with the arrow keys. RViz shows a model
-of the Touch that moves with the device, together with the target and the workspace box. The
+of the Touch that moves with the device, together with the target. The
 model is the URDF of the vendor driver of \cref{sec:pose}; its elbow joint is rotated by
 \SI{-1.5}{\radian} instead of $-\pi/2$, which placed the stylus up to \SI{1}{\centi\metre} away
 from the measured position, and correcting this offset brought the two within
@@ -287,8 +287,8 @@ from the measured position, and correcting this offset brought the two within
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{5.5cm}{Screenshot: RViz with the 3D model of the Touch, the orange target sphere and
-    the light blue workspace box, next to the control panel.}
+  \photoslot{5.5cm}{Screenshot: RViz with the 3D model of the Touch and the orange target
+    sphere, next to the control panel.}
   \caption{Graphical interface of the keyboard teleoperation of the Touch.}
   \label{fig:gui}
 \end{figure}
