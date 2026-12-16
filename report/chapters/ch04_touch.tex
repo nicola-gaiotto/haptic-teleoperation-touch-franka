@@ -277,18 +277,25 @@ build up the breakaway command. With the friction and velocity feed-forward of \
 higher $k_p$ and gravity gain, the lag fell to 0.15 and \SI{0.08}{\second} and the stylus settled
 within \SI{2}{\milli\metre} as soon as the key was released.
 
-The interface has two windows (\cref{fig:gui}). A small control panel shows the stylus position,
-switches the motors and the mode, and moves the stylus with the arrow keys. RViz shows a model
-of the Touch that moves with the device, together with the target. The
-model is the URDF of the vendor driver of \cref{sec:pose}; its elbow joint is rotated by
+The interface has two windows (\cref{fig:gui}). RViz shows a model of the Touch that moves with
+the device and, while the stylus is moved with the keys, the target. A small control panel shows
+the stylus position, switches the motors and the mode, and moves the stylus with the keyboard,
+at a speed set with a slider. The model is the URDF of the vendor driver of \cref{sec:pose}; its elbow joint is rotated by
 \SI{-1.5}{\radian} instead of $-\pi/2$, which placed the stylus up to \SI{1}{\centi\metre} away
 from the measured position, and correcting this offset brought the two within
 \SI{1}{\milli\metre}. The advisor accepted this step on 28 October 2026.
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{5.5cm}{Screenshot: RViz with the 3D model of the Touch and the orange target
-    sphere, next to the control panel.}
-  \caption{Graphical interface of the keyboard teleoperation of the Touch.}
+  \begin{subfigure}[b]{0.6\linewidth}\centering
+    \includegraphics[height=6cm]{photos/rviz_touch_model.png}
+    \caption{RViz model of the Touch.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.34\linewidth}\centering
+    \includegraphics[height=6cm]{photos/touch_control_panel.png}
+    \caption{Control panel.}
+  \end{subfigure}
+  \caption{Graphical interface of the keyboard teleoperation of the Touch (screenshots of
+    2026-12-16).}
   \label{fig:gui}
 \end{figure}

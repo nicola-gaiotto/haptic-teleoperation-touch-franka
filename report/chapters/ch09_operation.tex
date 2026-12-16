@@ -42,8 +42,9 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/tou
 In the keyboard window \code{i} and \code{,} move the stylus away and towards the operator,
 \code{j} and \code{l} left and right, \code{t} and \code{b} up and down, and \code{k} stops it. The
 motion continues while the key is held and stops \SI{0.55}{\second} after it is released. In the
-control panel the arrow keys move the stylus while they are held, and buttons switch the motors
-and the mode (\cref{fig:gui}).
+control panel, after a click on its window, the arrow keys move the stylus in the horizontal
+plane and \code{W} and \code{S} up and down while they are held, Space stops it, and buttons
+switch the motors and the mode (\cref{fig:gui}).
 
 \section{Full teleoperation}\label{sec:full-teleop}
 The complete system needs five terminals (\cref{fig:terminals}). All the parameters come from the default file of each
