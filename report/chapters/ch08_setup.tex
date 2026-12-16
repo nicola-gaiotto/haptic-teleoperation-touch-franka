@@ -19,7 +19,8 @@ choices of Part~\ref{part:report}. Every command block runs in its own terminal.
     3D Systems Touch & USB ID \code{2988:0304}, serial 24079000373, with its own power supply. The
       calibration files in the repository belong to this unit. \\
     Franka Research~3 & with the Franka Hand; FCI and Desk at \code{172.16.0.2} \\
-    Emergency stop & the stop button of the FR3, within reach of the operator in every test \\
+    Emergency stop & the stop button of the FR3 (\cref{fig:objects}), within reach of the operator
+      in every test \\
     Lab PC & HP Z2 G9. The PCI Ethernet port goes to the robot (network profile \code{franka}),
       a USB Ethernet adapter to the university network (profile \code{Lab\_network}). \\
     Kitchen scale & only for the force calibration (\cref{sec:recal-force}); \SI{1}{\gram} resolution \\
@@ -29,8 +30,16 @@ choices of Part~\ref{part:report}. Every command block runs in its own terminal.
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{5cm}{Back of the Touch with the power and USB cables connected, and the power supply.}
-  \caption{Connections of the Touch.}
+  \begin{tikzpicture}
+    \node[anchor=south west,inner sep=0] (img) at (0,0)
+      {\includegraphics[height=6.5cm]{photos/touch_back.jpg}};
+    \begin{scope}[x={(img.south east)},y={(img.north west)}]
+      \photolabel{(0.18,0.10)}{(0.465,0.19)}{USB}
+      \photolabel{(0.85,0.10)}{(0.61,0.20)}{power}
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Connections at the back of the Touch (16 December 2026): the USB cable on the left and
+    the cable of the power supply on the right.}
   \label{fig:touch-connections}
 \end{figure}
 

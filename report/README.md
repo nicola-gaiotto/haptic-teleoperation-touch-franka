@@ -5,7 +5,8 @@ hardware, named in the text, and statements without a measurement are marked as 
 
 Structure agreed with the supervisor (2026-12-14): Part I is the project report (chapters 1-7),
 Part II a user manual for future students (chapters 8-10: setup, operation, troubleshooting and
-calibration). Current state (2026-12-15): both parts written, photos and screenshots missing.
+calibration). Current state (2026-12-16): both parts written, photos and screenshots of 16 December inserted;
+still missing: pick-and-place sequence and hand-push frames (two TO DO boxes in chapter 6).
 Earlier drafts are kept, not compiled, in `drafts/`.
 
 ## Build
@@ -19,7 +20,7 @@ Earlier drafts are kept, not compiled, in `drafts/`.
 
 | Path | Content |
 |---|---|
-| `main.tex` | preamble, macros (`\placeholder`, `\photoslot`, `\hypothesis`), chapter list |
+| `main.tex` | preamble, macros (`\placeholder`, `\photoslot`, `\photolabel`, `\hypothesis`), chapter list |
 | `chapters/` | one file per chapter or appendix (`chNN_*.tex`, `appX_*.tex`) |
 | `drafts/` | earlier, longer versions of the text, not compiled |
 | `figures/` | figures; `figures/photos/` holds the photos taken in the lab |

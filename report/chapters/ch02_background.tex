@@ -99,9 +99,27 @@ towards that point.
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{6cm}{Photo of the Touch with labels: stylus, buttons 1 and 2, gimbal, inkwell, base,
-    USB and power connectors.}
-  \caption{The 3D Systems Touch used in the project.}
+  \begin{subfigure}[b]{0.6\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \node[anchor=south west,inner sep=0] (img) at (0,0)
+        {\includegraphics[height=5.5cm]{photos/touch_side.jpg}};
+      \begin{scope}[x={(img.south east)},y={(img.north west)}]
+        \photolabel{(0.06,0.80)}{(0.19,0.76)}{arm}
+        \photolabel{(0.07,0.40)}{(0.17,0.56)}{stylus}
+        \photolabel{(0.30,0.25)}{(0.31,0.48)}{gimbal}
+        \photolabel{(0.88,0.45)}{(0.76,0.32)}{base}
+      \end{scope}
+    \end{tikzpicture}
+    \caption{Side view.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.37\linewidth}
+    \centering
+    \includegraphics[height=5.5cm]{photos/touch_front.jpg}
+    \caption{Front view, stylus in the inkwell.}
+  \end{subfigure}
+  \caption{The 3D Systems Touch used in the project (16 December 2026). The stylus buttons are
+    shown in \cref{fig:stylus-buttons} and the connectors in \cref{fig:touch-connections}.}
   \label{fig:touch-photo}
 \end{figure}
 

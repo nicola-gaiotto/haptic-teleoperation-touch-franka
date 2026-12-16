@@ -92,9 +92,16 @@ latches the clutch until the next press (\cref{fig:clutch}).
 
 \begin{figure}[htbp]
   \centering
-  \photoslot{5cm}{Close-up of the stylus held in the hand, with the two buttons labelled:
-    button~1 (nearer the tip) = clutch, button~2 = gripper.}
-  \caption{The stylus buttons.}
+  \begin{tikzpicture}
+    \node[anchor=south west,inner sep=0] (img) at (0,0)
+      {\includegraphics[height=6cm]{photos/stylus_buttons.jpg}};
+    \begin{scope}[x={(img.south east)},y={(img.north west)}]
+      \photolabel[anchor=west]{(1.06,0.70)}{(0.40,0.62)}{button~2: gripper}
+      \photolabel[anchor=west]{(1.06,0.50)}{(0.40,0.565)}{button~1: clutch}
+    \end{scope}
+  \end{tikzpicture}
+  \caption{The stylus buttons (16 December 2026). Button~1, nearer the tip, is the clutch;
+    button~2 opens and closes the gripper.}
   \label{fig:stylus-buttons}
 \end{figure}
 

@@ -77,7 +77,7 @@ robot glided 3 to \SI{8}{\milli\metre} and stopped, without a reflex.
 
 \section{Contact with rigid objects}\label{sec:eval-contact}
 Contacts were made by holding the stylus below the surface of an object, so that the robot was
-pushed into it. On a bin (\code{speed2\_1632}, 8 contacts) the steady force was
+pushed into it (\cref{fig:objects}). On a bin (\code{speed2\_1632}, 8 contacts) the steady force was
 \SI{6.3}{\newton}, with a peak of \SI{15.8}{\newton} at impact. On a rigid cube, about
 \SI{12000}{\newton\per\metre} stiff, the steady force was 9--\SI{12}{\newton} with no bounce
 (\code{cube1\_1205}); with the contact damping at 300 instead of 2000 the robot bounced between
@@ -97,8 +97,24 @@ approaches of \cref{tab:approaches}.
   \label{fig:contact-comparison}
 \end{figure}
 
-\placeholder{Photo of the robot in contact with the bin and with the cube, stylus held below the
-contact.}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.555\linewidth}
+    \centering
+    \includegraphics[height=5cm]{photos/objects.jpg}
+    \caption{From the left: the bins, the cubes wrapped in foil, the bag of pasta, the cloth
+      and the emergency stop of the FR3.}
+    \label{fig:objects-set}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.425\linewidth}
+    \centering
+    \includegraphics[height=5cm]{photos/contact_bin.jpg}
+    \caption{The Franka Hand on the lid of the bin, with the operator holding the stylus.}
+    \label{fig:contact-bin}
+  \end{subfigure}
+  \caption{Objects used in the contact and pick-and-place tests (16 December 2026).}
+  \label{fig:objects}
+\end{figure}
 
 \section{Bilateral behaviour: robot pushed by hand}\label{sec:eval-push}
 In these tests the clutch was latched with a double click, the stylus was left free and the robot
@@ -149,7 +165,7 @@ external force stayed below \SI{7.9}{\newton}.
   \label{fig:pick}
 \end{figure}
 
-On 14 December a cloth was picked from the table, which needed the workspace limit removed and a
+On 14 December the cloth of \cref{fig:objects-set} was picked from the table, which needed the workspace limit removed and a
 gripper force of \SI{60}{\newton}, and a \SI{0.5}{\kilo\gram} bag of pasta was moved. The force
 estimate has no model of the held object, so the weight of the bag appeared as an external force
 of \SI{6.5}{\newton} median while carrying (\code{pasta9\_1153}). With the dead band at
@@ -158,8 +174,7 @@ With \SI{9}{\newton} the robot tracked as in free motion, with a median error of
 \SI{3.8}{\milli\metre}, and placing the bag gave a peak of \SI{17}{\newton}. The higher dead band
 is now applied automatically while the gripper holds an object.
 
-\placeholder{Photo sequence of one pick and place (approach, grasp, transport, release), and
-photos of the objects used: bin, cube, cloth, bag of pasta.}
+\placeholder{Photo sequence of one pick and place (approach, grasp, transport, release).}
 
 \section{Effect of time delay}\label{sec:eval-delay}
 At the meeting of 14 December 2026 the supervisor asked how the system behaves when a small

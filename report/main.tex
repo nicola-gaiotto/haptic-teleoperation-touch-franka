@@ -51,6 +51,13 @@
 \newcommand{\photoslot}[2]{%
   \fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\color{orange!70!black}%
   \textbf{Photo / screenshot to add}\\[2pt] #2}}}
+% A label with an arrow on a photo, inside a scope whose axes span the image (0..1):
+% \photolabel[node options]{(text position)}{(arrow target)}{text}
+\newcommand{\photolabel}[4][]{%
+  \draw[white,line width=2.2pt] #2 -- #3;
+  \draw[black,line width=0.8pt,-{Stealth[length=4pt,width=3pt]}] #2 -- #3;
+  \node[fill=white,draw=black!50,rounded corners=1.5pt,inner sep=2pt,font=\footnotesize,#1]
+    at #2 {#4};}
 
 \newcommand{\Fext}{F_{\mathrm{ext}}}
 
