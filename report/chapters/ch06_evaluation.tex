@@ -119,7 +119,8 @@ approaches of \cref{tab:approaches}.
 \section{Bilateral behaviour: robot pushed by hand}\label{sec:eval-push}
 In these tests the clutch was latched with a double click, the stylus was left free and the robot
 was pushed by hand. The robot yields like a spring of about \SI{400}{\newton\per\metre} beyond the
-dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the stylus along.
+dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the stylus along
+(\cref{fig:hand-push-video}).
 \Cref{tab:push} summarises three recordings: in most pushes the stylus followed more than
 \SI{90}{\percent} of the robot motion.
 
@@ -147,7 +148,18 @@ dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the sty
   \label{fig:hand-push}
 \end{figure}
 
-\placeholder{Frames from the hand-push video: hand on the robot, stylus moving by itself.}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/hand_push_1.jpg}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/hand_push_2.jpg}
+  \end{subfigure}
+  \caption{Two frames, \SI{18}{\second} apart, of a hand-push video (16 December 2026): the
+    operator moves the end effector by hand and the stylus, left free, follows the robot.}
+  \label{fig:hand-push-video}
+\end{figure}
 
 \section{Pick and place}\label{sec:eval-pick}
 The buttons were first used on 30 November (\code{pick1\_1642}, \SI{685}{\second}): 42 clutch
@@ -165,7 +177,7 @@ external force stayed below \SI{7.9}{\newton}.
   \label{fig:pick}
 \end{figure}
 
-On 14 December the cloth of \cref{fig:objects-set} was picked from the table, which needed the workspace limit removed and a
+On 14 December the cloth of \cref{fig:objects-set} was picked from the table (the same task, filmed on 16 December, is in \cref{fig:pick-sequence}), which needed the workspace limit removed and a
 gripper force of \SI{60}{\newton}, and a \SI{0.5}{\kilo\gram} bag of pasta was moved. The force
 estimate has no model of the held object, so the weight of the bag appeared as an external force
 of \SI{6.5}{\newton} median while carrying (\code{pasta9\_1153}). With the dead band at
@@ -174,7 +186,30 @@ With \SI{9}{\newton} the robot tracked as in free motion, with a median error of
 \SI{3.8}{\milli\metre}, and placing the bag gave a peak of \SI{17}{\newton}. The higher dead band
 is now applied automatically while the gripper holds an object.
 
-\placeholder{Photo sequence of one pick and place (approach, grasp, transport, release).}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/pick_approach.jpg}
+    \caption{Approach.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/pick_grasp.jpg}
+    \caption{Grasp.}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/pick_lift.jpg}
+    \caption{Lift.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{photos/pick_release.jpg}
+    \caption{Release.}
+  \end{subfigure}
+  \caption{Pick and place of the cloth, frames from a video of 16 December 2026. The operator
+    holds the stylus on the right; button~2 closes and opens the gripper.}
+  \label{fig:pick-sequence}
+\end{figure}
 
 \section{Effect of time delay}\label{sec:eval-delay}
 At the meeting of 14 December 2026 the supervisor asked how the system behaves when a small

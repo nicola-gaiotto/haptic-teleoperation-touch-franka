@@ -5,8 +5,7 @@ hardware, named in the text, and statements without a measurement are marked as 
 
 Structure agreed with the supervisor (2026-12-14): Part I is the project report (chapters 1-7),
 Part II a user manual for future students (chapters 8-10: setup, operation, troubleshooting and
-calibration). Current state (2026-12-16): both parts written, photos and screenshots of 16 December inserted;
-still missing: pick-and-place sequence and hand-push frames (two TO DO boxes in chapter 6).
+calibration). Current state (2026-12-16): both parts written, photos, screenshots and video frames of 16 December inserted.
 Earlier drafts are kept, not compiled, in `drafts/`.
 
 ## Build
