@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+# Part of haptic-teleoperation-touch-franka - Copyright (c) 2026 Nicola Gaiotto
+"""Report versions of the figures made by tools/analysis (same data and numbers, report style:
+serif fonts as in make_figures.py, stylus in blue and robot in orange as in the other figures).
+
+Usage (from the repository root):
+    python3 report/scripts/make_figures_tools.py --final <video_1709 bag dir> \
+        --delay <folder with the dly_* and rel_* bag dirs> --out report/figures
+Writes final_B_delay_error_vs_speed.pdf, delay_R1_effect.pdf and delay_R5_release_test.pdf.
+"""
+import argparse
+import os
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'analysis'))
+
+import final_tracking_figures as ft  # noqa: E402  (sets its own style first)
+import make_figures as mf            # noqa: E402  (report style overrides it)
+FT_TOPICS = ft.TOPICS
+import delay_figures as dfig         # noqa: E402  (changes ft.TOPICS for its own bags)
+DELAY_TOPICS = ft.TOPICS
+
+mf.plt.rcParams.update({'savefig.dpi': 200, 'axes.axisbelow': True})
+dfig.BLUE = mf.BLUE
+dfig.STYLUS, dfig.ROBOT = mf.BLUE, mf.ORANGE
+
+
+def run(module, args):
+    argv = sys.argv
+    sys.argv = ['x'] + args
+    try:
+        module.main()
+    finally:
+        sys.argv = argv
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--final', required=True)
+    ap.add_argument('--delay', required=True)
+    ap.add_argument('--out', default='report/figures')
+    a = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        ft.TOPICS = FT_TOPICS
+        run(ft, [a.final, tmp])
+        shutil.copy(os.path.join(tmp, 'B_delay_error_vs_speed.pdf'),
+                    os.path.join(a.out, 'final_B_delay_error_vs_speed.pdf'))
+        ft.TOPICS = DELAY_TOPICS
+        run(dfig, [a.delay, tmp])
+        for name in ('delay_R1_effect', 'delay_R5_release_test'):
+            shutil.copy(os.path.join(tmp, name + '.pdf'), os.path.join(a.out, name + '.pdf'))
+
+
+if __name__ == '__main__':
+    main()

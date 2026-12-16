@@ -26,6 +26,7 @@ ft.TOPICS = ('/touch/buttons', '/franka/pose', '/franka/wrench_ext', '/touch/for
 ft.DECODERS['geometry_msgs/msg/Vector3Stamped'] = ft._stamped_3d
 plt.rcParams['axes.axisbelow'] = True
 BLUE, ORANGE, GREY = '#0072B2', '#E69F00', '#888888'
+STYLUS, ROBOT = ORANGE, BLUE        # line colours (the report overrides them)
 
 
 def interp(a, t):
@@ -112,7 +113,7 @@ def main():
             if best is None or r > best[0]:
                 best = (r, t[i])
         (ts, xs), (tr, xr) = window(d, best[1], best[1] + 4.0)
-        ax.plot(ts, xs, color=ORANGE, label='stylus (target)'); ax.plot(tr, xr, color=BLUE, label='robot')
+        ax.plot(ts, xs, color=STYLUS, label='stylus (target)'); ax.plot(tr, xr, color=ROBOT, label='robot')
         ax.set_title(f"{int(n.split('_')[1])} ms each way (robot lag {res[n]['delay']:.0f} ms)", loc='left', fontsize=11)
         ax.set_xlabel('time [s]')
     axs[0].set_ylabel('left-right position [cm]'); axs[0].legend(frameon=False, fontsize=9)
@@ -121,7 +122,7 @@ def main():
     # R4: free stylus oscillation, 100 ms robot -> Touch (pushes part of dly_000_100)
     d = bag('dly_000_100'); (ts, xs), (tr, xr) = window(d, 49.8, 53.2)
     fig, ax = plt.subplots(figsize=(6, 3.2))
-    ax.plot(ts, xs, color=ORANGE, label='stylus (left free)'); ax.plot(tr, xr, color=BLUE, label='robot')
+    ax.plot(ts, xs, color=STYLUS, label='stylus (left free)'); ax.plot(tr, xr, color=ROBOT, label='robot')
     ax.set_xlabel('time [s]'); ax.set_ylabel('left-right position [cm]'); ax.set_ylim(-9, 14)
     ax.set_title('100 ms delay robot → Touch: the free stylus oscillates (2 Hz)', loc='left', fontsize=11)
     ax.legend(frameon=False, fontsize=9, loc='upper left', ncol=2)
@@ -133,8 +134,8 @@ def main():
     fig, axs = plt.subplots(3, 1, figsize=(8, 7), sharey=True)
     for ax, (n, title, (t0, t1)) in zip(axs, cases):
         (ts, xs), (tr, xr) = window(bag(n), t0, t1)
-        ax.plot(ts, xs, color=ORANGE, label='stylus (released after each push)')
-        ax.plot(tr, xr, color=BLUE, label='robot')
+        ax.plot(ts, xs, color=STYLUS, label='stylus (released after each push)')
+        ax.plot(tr, xr, color=ROBOT, label='robot')
         ax.set_title(title, loc='left', fontsize=11); ax.set_ylabel('left-right [cm]')
     axs[1].annotate('stylus oscillates,\nrobot stops (reflex)', xy=(21.5, 8), xytext=(12, 9), fontsize=9,
                     arrowprops=dict(arrowstyle='->', color='#555555'), color='#555555')

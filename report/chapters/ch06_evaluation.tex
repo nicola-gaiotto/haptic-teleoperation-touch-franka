@@ -56,7 +56,7 @@ motion, up to \SI{0.27}{\metre\per\second} (\code{speed2\_1632}), the delay was
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{final_B_delay_error_vs_speed.png}
+  \includegraphics[width=\linewidth]{final_B_delay_error_vs_speed.pdf}
   \caption{Left: cross-correlation of the stylus and robot velocities against the time shift; the
     peak gives the delay. Right: tracking error against stylus speed, with a linear fit.}
   \label{fig:delay-speed}
@@ -100,16 +100,16 @@ approaches of \cref{tab:approaches}, up to the final configuration.
 
 \begin{figure}[htbp]
   \centering
-  \begin{subfigure}[b]{0.555\linewidth}
+  \begin{subfigure}[b]{0.68\linewidth}
     \centering
-    \includegraphics[height=5cm]{photos/objects.jpg}
+    \includegraphics[height=4.8cm]{photos/objects.jpg}
     \caption{From the left: the bins, the rigid cubes wrapped in foil, the bag of pasta, the cloth
       and the emergency stop of the FR3.}
     \label{fig:objects-set}
   \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.425\linewidth}
+  \begin{subfigure}[b]{0.3\linewidth}
     \centering
-    \includegraphics[height=5cm]{photos/contact_bin.jpg}
+    \includegraphics[height=4.8cm]{photos/contact_bin.jpg}
     \caption{The Franka Hand on the lid of the bin, with the operator holding the stylus.}
     \label{fig:contact-bin}
   \end{subfigure}
@@ -118,22 +118,23 @@ approaches of \cref{tab:approaches}, up to the final configuration.
 \end{figure}
 
 \section{Bilateral behaviour: robot pushed by hand}\label{sec:eval-push}
-In these tests the clutch was latched with a double click, the stylus was left free and the robot
-was pushed by hand. The robot yields like a spring of about \SI{400}{\newton\per\metre} beyond the
-dead band (\cref{fig:hand-push}), and the coupling of \cref{eq:pp} pulls the stylus along
-(\cref{fig:hand-push-video}).
-\Cref{tab:push} summarises three recordings: in most pushes the stylus followed more than
-\SI{90}{\percent} of the robot motion.
+Pushed by hand, the robot yields like a spring of about \SI{400}{\newton\per\metre} beyond the
+dead band. \Cref{fig:hand-push} shows this in \code{adm6}, with the same $K$ and dead band as the
+final configuration, while the operator held the clutch and kept the stylus still. In the tests of
+\cref{tab:push} the clutch was latched with a double click and the stylus was left free, so the
+coupling of \cref{eq:pp} pulled it along (\cref{fig:hand-push-video}). In most pushes the stylus
+followed more than \SI{90}{\percent} of the robot motion.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Robot pushed by hand with the stylus free.}
+  \caption{Robot pushed by hand with the stylus free. Force: peak of the robot's estimate in each
+    push.}
   \label{tab:push}
   \begin{tabular}{@{}llll@{}}
     \toprule
     Recording & Pushes & Force & Stylus motion / robot motion \\
     \midrule
-    \code{bil3\_1130} & 6 & -- & 92--\SI{97}{\percent} \\
+    \code{bil3\_1130} & 6 & 11--\SI{19}{\newton} & 92--\SI{97}{\percent} \\
     \code{latch1\_1144} & 8 & 13--\SI{22}{\newton} & 91--\SI{99}{\percent} \\
     \code{bilvideo\_1213} & 12 & 11--\SI{23}{\newton} & 84--\SI{99}{\percent} in 10 of 12 \\
     \bottomrule

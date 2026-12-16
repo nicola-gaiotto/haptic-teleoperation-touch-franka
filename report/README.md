@@ -38,17 +38,23 @@ Touch figures (kinematic workspace, gravity model), from the data in the reposit
 python3 report/scripts/make_figures_touch.py          # run from the repository root
 ```
 
-Delay-error figure and time-delay figures: `tools/analysis/final_tracking_figures.py` and
-`tools/analysis/delay_figures.py` of the repository (copies of their output are in `figures/`).
-
 Robot figures (delay before/after tuning, final tracking, contact comparison, hand push, pick and
-place): extract the recordings of `results/2026-11-24/` (lag1, lag7), `results/2026-11-30/`,
-`results/2026-12-01/` and `results/2026-12-07/` (speed2, video) of the project files into one
-folder, then:
+place, force calibration): extract the recordings of `results/2026-11-24/` (lag1, lag7),
+`results/2026-11-30/`, `results/2026-12-01/` and `results/2026-12-07/` (speed2, video) of the
+project files into one folder, then:
 
 ```bash
-python3 report/scripts/make_figures.py --bags <folder with adm6_1557/, adm7_1607/, ...> \
-    --calib <folder with force_calibration_2026-11-20_updown.csv> --out report/figures
+python3 report/scripts/make_figures.py --bags <folder with lag1_1145/, adm6_1557/, ...> \
+    --calib <results/2026-11-20> --final-check <results/2026-12-15/force_check_1512.csv> \
+    --out report/figures
+```
+
+Delay-error and time-delay figures, in the report style, from the scripts of `tools/analysis`
+(the numbers they print are those of chapter 6):
+
+```bash
+python3 report/scripts/make_figures_tools.py --final <video_1709 bag folder> \
+    --delay <folder with the dly_* and rel_* bag folders> --out report/figures
 ```
 
 All scripts need `numpy` and `matplotlib`.

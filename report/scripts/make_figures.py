@@ -247,20 +247,42 @@ def fig_pick(root, out, window=(180, 255)):
 
 
 # ---------------------------------------------------------------- force calibration
-def fig_calibration(calib, out):
-    with open(os.path.join(calib, 'force_calibration_2026-11-20_updown.csv')) as fh:
-        rows = [(float(r['requested_N']), float(r['measured_N'])) for r in csv.DictReader(fh)]
-    r = np.array(rows)
+def _csv(path):
+    with open(path) as fh:
+        return np.array([(float(r['requested_N']), float(r['measured_N'])) for r in csv.DictReader(fh)])
+
+
+def fig_calibration(calib, out, final_check=None):
+    """(a) calibration with the estimated gain 2000 (2026-11-20, up/down passes);
+    (b) checks with the calibrated gain: 2026-11-20 (mean of up and down) and, if given,
+    the final check of 2026-12-15 (increasing steps only)."""
+    r = _csv(os.path.join(calib, 'force_calibration_2026-11-20_updown.csv'))
     up = np.r_[0:5, 9:14]
     down = np.r_[5:9, 14:18]
-    fig, ax = plt.subplots(figsize=(3.6, 2.6))
-    ax.plot(r[up, 0], r[up, 1], '^', color=BLUE, label='force increasing')
-    ax.plot(r[down, 0], r[down, 1], 'v', color=ORANGE, label='force decreasing')
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(5.2, 2.5))
+    ax.plot(r[up, 0], r[up, 1], '^', color=BLUE, ms=4, label='force increasing')
+    ax.plot(r[down, 0], r[down, 1], 'v', color=ORANGE, ms=4, label='force decreasing')
     x = np.linspace(0, 2.6, 2)
     ax.plot(x, 0.295 * x - 0.016, '--', color=GREY, label='fit 0.295 x - 0.016')
     ax.set_xlabel('requested force, gain 2000 [N]')
     ax.set_ylabel('scale reading [N]')
-    ax.legend(frameon=False, loc='upper left')
+    ax.set_title('Calibration', loc='left')
+    ax.legend(frameon=False, loc='upper left', fontsize=7)
+    c = _csv(os.path.join(calib, 'force_calibration_2026-11-20_check.csv'))
+    req = np.unique(c[:, 0])
+    # each requested value is reached once going up and once going down: the mean cancels friction
+    mean = [c[c[:, 0] == q, 1].mean() for q in req]
+    bx.plot([0, 1.6], [0, 1.6], '--', color=GREY, lw=0.8, label='measured = requested')
+    bx.plot(req, mean, 'o', color=BLUE, ms=4, label='first check (up and down)')
+    if final_check:
+        f = _csv(final_check)
+        bx.plot(f[:, 0], f[:, 1], 's', color=ORANGE, ms=4, label='final check (up only)')
+    bx.set_xlim(0, 1.6)
+    bx.set_ylim(0, 1.6)
+    bx.set_xlabel('requested force, gain 6780 [N]')
+    bx.set_ylabel('scale reading [N]')
+    bx.set_title('Check with the calibrated gain', loc='left')
+    bx.legend(frameon=False, loc='upper left', fontsize=7)
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'force_calibration.pdf'))
     plt.close(fig)
@@ -270,21 +292,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bags', required=True)
     ap.add_argument('--calib', required=True)
+    ap.add_argument('--final-check', help='force_check_1512.csv of 2026-12-15')
     ap.add_argument('--out', default='report/figures')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     fig_contact(a.bags, a.out)
-    fig_adm6(a.bags, a.out)
-    fig_softstop(a.bags, a.out)
-    fig_velocity_bias(a.bags, a.out)
     fig_pick(a.bags, a.out)
-    fig_calibration(a.calib, a.out)
-    import make_figures_extra as extra          # hand push, free-motion compensation, tracking
+    fig_calibration(a.calib, a.out, a.final_check)
+    import make_figures_extra as extra          # hand push, delay before/after, final tracking
     extra.fig_hand_push(a.bags, a.out)
     extra.fig_latency(a.bags, a.out)
     print('final tracking (RMS, max mm):', extra.fig_tracking_final(a.bags, a.out))
-    print('free motion (raw median, comp median, raw>5N, comp>5N, vmax):', extra.fig_free_motion(a.bags, a.out))
-    print('tracking adm6 18-48 s (median, p95 mm):', extra.fig_tracking(a.bags, a.out))
 
 
 if __name__ == '__main__':

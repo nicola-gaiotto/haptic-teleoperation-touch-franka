@@ -80,7 +80,7 @@ diagnosis.
       byte/.style={draw,minimum height=0.75cm,inner sep=0pt,font=\scriptsize,align=center,fill=white},
       idx/.style={font=\tiny,gray}]
     \def\u{0.55}
-    \node[anchor=west,font=\small\bfseries] at (0,1.0) {Report 10, PC $\rightarrow$ Touch (12 bytes, every \SI{2}{\milli\second})};
+    \node[anchor=west,font=\small\bfseries] at (0,1.0) {Report 10, PC $\rightarrow$ Touch (12 bytes; every \SI{2}{\milli\second} from the vendor library)};
     \foreach \x/\w/\t/\c in {0/1/ID\\0x0a/gray!15, 1/4/command counter\\uint32/white,
         5/2/motor 0\\uint16/blue!10, 7/2/motor 1\\uint16/blue!10, 9/2/motor 2\\uint16/blue!10,
         11/1/0x03/gray!15}{
@@ -244,27 +244,29 @@ pushed it down with increasing and then decreasing forces (\cref{fig:force-calib
 friction subtracts from the force on the plate; going down, it adds; the mean of the two cancels
 it. The fit gave $k_F \approx 6780$, 3.4 times the estimate, with a friction of about
 $\pm\SI{0.12}{\newton}$ at the stylus, and a check with the new gain gave \SI{0.194}{\newton} for
-\SI{0.2}{\newton} requested and \SI{0.385}{\newton} for \SI{0.4}{\newton}. Only the vertical
+\SI{0.2}{\newton} requested and \SI{0.385}{\newton} for \SI{0.4}{\newton}; \SI{0.6}{\newton},
+the top of the sequence and so reached only from below, gave \SI{0.52}{\newton}. Only the vertical
 direction was calibrated; that joint~0 has the same gain is an assumption.
 
 \begin{figure}[htbp]
   \centering
-  \begin{subfigure}[b]{0.36\linewidth}\centering
+  \begin{subfigure}[b]{0.25\linewidth}\centering
     \includegraphics[width=\linewidth]{photos/touch_scale_setup.jpg}
-    \caption{Setup: stylus on the scale.}
+    \caption{Stylus on the scale.}
   \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.6\linewidth}\centering
+  \begin{subfigure}[b]{0.73\linewidth}\centering
     \includegraphics[width=\linewidth]{force_calibration.pdf}
-    \caption{Measured against requested force.}
+    \caption{Scale reading against requested force.}
   \end{subfigure}
-  \caption{Calibration of the force gain (two passes). The forces were requested
-    with the estimated gain 2000; the slope 0.295 gives $k_F = 2000/0.295 \approx 6780$.}
+  \caption{Calibration of the force gain. Left plot: two passes with the estimated gain 2000; the
+    slope 0.295 gives $k_F = 2000/0.295 \approx 6780$. Right plot: the two checks with the
+    calibrated gain; the final check used increasing steps only, so friction lowers the readings.}
   \label{fig:force-calib}
 \end{figure}
 
 A second check at the end of the project, with the final command limit and increasing steps only, gave
 \SI{0.65}{\newton} for \SI{0.7}{\newton} requested, \SI{1.05}{\newton} for \SI{1.0}{\newton} and
-\SI{1.32}{\newton} for \SI{1.5}{\newton}. The largest force the stylus renders is therefore about
+\SI{1.32}{\newton} for \SI{1.5}{\newton} (\cref{fig:force-calib}). The largest force the stylus renders is therefore about
 \SI{1.3}{\newton}.
 
 \section{Keyboard teleoperation and visualisation}\label{sec:keyboard}
