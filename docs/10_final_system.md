@@ -217,13 +217,15 @@ Same delay each way (free motion, 20–40 s per recording):
 
 ![Effect of the delay](media/delay_R1_effect.png)
 
+![Tracking at four delays](media/delay_R2_tracking_example.png)
+
 Release test (clutch latched, stylus pushed 5–7 cm by hand and released):
 
 | Configuration | Pushes | Result |
 |---|---|---|
 | no delay | 9 | all stable |
-| 25 ms robot → Touch | about 6 | 2 oscillations (2.5 Hz, ±6 cm, stylus force saturated), the second triggered a robot reflex |
-| 50 ms robot → Touch | about 7 | the same |
+| 25 ms robot → Touch | about 6 | 2 oscillations (2.6 Hz, 13 cm peak to peak, stylus force saturated), the second triggered a robot reflex |
+| 50 ms robot → Touch | about 7 | the same (2.3 Hz, 14 cm peak to peak) |
 | 50 ms, `pp_damping` 3 (instead of 1.5) | 9 | 8 stable, then an oscillation and a reflex |
 | 50 ms, `pp_stiffness` 50 N/m (instead of 100) | 15 | all stable |
 
@@ -235,6 +237,14 @@ oscillation, which moved the robot back and forth. Passivity-based coupling (wav
 would be the standard remedy and is left as future work.
 
 ![Release test](media/delay_R5_release_test.png)
+
+The oscillation of the free stylus against the robot → Touch delay (6 s per case, same
+scale): stable without delay (3 cm peak to peak), 13 cm at 2.6 Hz with 25 ms, 14 cm at 2.3 Hz
+with 50 ms, 19 cm at 2.1 Hz with 100 ms (from `dly_000_100`, after a hand push on the robot
+instead of a release), and stable again (4 cm) with 50 ms and a 50 N/m spring. The
+oscillation appears between 0 and 25 ms; with more delay it grows and slows down.
+
+![Oscillation against the delay](media/delay_R6_oscillation_vs_delay.png)
 
 Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags> <out_dir>`.
 

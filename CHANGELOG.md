@@ -5,6 +5,9 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- GitHub Actions workflow *Unit tests*: runs the pytest suites of franka_teleop and
+  touch_raw_driver on Python 3.10 and 3.12 at every push.
+- docs/10, "Time delay": tracking at four delays and oscillation against the delay figures.
 - touch_to_franka: injected time delays for the delay study (professor, 2026-12-14):
   `delay_forward` (target to the robot) and `delay_backward` (robot position used by the
   position-position coupling), in seconds, default 0, live with `ros2 param set`. The undelayed
