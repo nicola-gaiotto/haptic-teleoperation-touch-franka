@@ -61,6 +61,9 @@ class TwistToTarget(Node):
         self.declare_parameter('max_lead', 0.02)
         self.declare_parameter('workspace_min', [-0.08, -0.06, -0.05])
         self.declare_parameter('workspace_max', [0.08, 0.06, 0.08])
+        # Draw the workspace box in RViz (off by default: the box only limits the keyboard
+        # target, and in screenshots it looked like a limit of the robot teleoperation).
+        self.declare_parameter('show_workspace', False)
 
         self._pose = None            # actual stylus position [m]
         self._frame = 'touch_base'
@@ -158,6 +161,11 @@ class TwistToTarget(Node):
         self._pub_marker.publish(m)
 
     def _publish_workspace(self):
+        if not bool(self.get_parameter('show_workspace').value):
+            m = self._marker('workspace', 0, Marker.CUBE)
+            m.action = Marker.DELETE
+            self._pub_marker.publish(m)
+            return
         lo = [float(v) for v in self.get_parameter('workspace_min').value]
         hi = [float(v) for v in self.get_parameter('workspace_max').value]
         m = self._marker('workspace', 0, Marker.CUBE)

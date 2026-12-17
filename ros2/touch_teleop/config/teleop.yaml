@@ -12,6 +12,7 @@ twist_to_target:
     # Workspace box in the touch_base frame [m] (x right, y forward, z up)
     workspace_min: [-0.08, -0.06, -0.05]
     workspace_max: [0.08, 0.06, 0.05]   # z limited: higher up the motors cannot hold the arm
+    show_workspace: false           # true = draw the box in RViz (light blue); the limit applies anyway
 
 # The control panel must use the same scale, so that its speed slider is in cm/s.
 touch_dashboard:
