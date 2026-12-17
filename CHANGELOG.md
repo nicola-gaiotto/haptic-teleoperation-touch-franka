@@ -7,9 +7,6 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 ### Added
 - tools/lab/start_session.sh: opens the five lab terminals with the right environment
   (asks before the robot moves; never enables the robot).
-- touch_to_franka: energy tank on the stylus port (`tank_enabled`, default off;
-  mapping.EnergyTank, 3 unit tests), against the free-stylus oscillation with delay. State on
-  `/touch_to_franka/energy`.
 - GitHub Actions workflow *Unit tests*: runs the pytest suites of franka_teleop and
   touch_raw_driver on Python 3.10 and 3.12 at every push.
 - docs/10, "Time delay": tracking at four delays and oscillation against the delay figures.

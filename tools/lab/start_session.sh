@@ -42,7 +42,7 @@ T2="$SYS; sleep 4; ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool '{
 T3="$CONDA; echo 'The robot will move to the ready pose. Emergency stop at hand.'; read -r -p 'Press Enter to start the robot node (Ctrl+C to skip)... '; python -m franka_teleop.franka_teleop_node --ros-args --params-file $CFG/franka_teleop.yaml --params-file $CFG/teleop_final.yaml -p robot_ip:=$ROBOT_IP -p go_home:=true"
 T4="$SYS; sleep 2; ros2 run franka_teleop touch_to_franka --ros-args --params-file $CFG/touch_to_franka.yaml --params-file $CFG/teleop_final.yaml"
 T5="$SYS; history -s '$DISABLE'; history -s '$ENABLE'; echo 'Press Up for the enable command (Up twice: disable).'"
-TOPICS="/touch/pose /touch/buttons /franka/target /franka/pose /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd /touch_to_franka/target_local /touch_to_franka/energy"
+TOPICS="/touch/pose /touch/buttons /franka/target /franka/pose /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd /touch_to_franka/target_local"
 T6="$SYS; ros2 bag record -o ${RECORD}_\$(date +%H%M) $TOPICS"
 
 RC_DIR=$(mktemp -d /tmp/teleop_session.XXXX)

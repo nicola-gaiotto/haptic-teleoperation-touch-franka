@@ -52,11 +52,6 @@ live with `ros2 param set`. The undelayed target is always published on
 /touch_to_franka/target_local, so the effect of the delay can be measured from a bag. The clutch
 release and the stop on /franka/cmd_vel are never delayed.
 
-Energy tank (tank_enabled, default off): the force sent to the Touch may give the stylus at
-most the energy in a small tank (tank_energy_max [J], refilled at tank_refill_power [W] and by
-the energy the operator puts into the coupling), so a delayed coupling cannot pump the free
-stylus into an oscillation (mapping.EnergyTank). Tank state on /touch_to_franka/energy.
-
 Parameters: see config/touch_to_franka.yaml.
 """
 import time
@@ -68,8 +63,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, String
 
-from franka_teleop.mapping import (ClutchMapping, DelayLine, EnergyTank, ForceFeedback,
-                                   StylusButtons, coupling_force, limit_norm, wall_force)
+from franka_teleop.mapping import (ClutchMapping, DelayLine, ForceFeedback, StylusButtons,
+                                   coupling_force, limit_norm, wall_force)
 
 
 class TouchToFranka(Node):
@@ -120,11 +115,6 @@ class TouchToFranka(Node):
         # Injected time delays [s] (0 = off, max 1 s): see the module docstring.
         self.declare_parameter('delay_forward', 0.0)
         self.declare_parameter('delay_backward', 0.0)
-        # Energy tank on the stylus port (mapping.EnergyTank): limits the energy the coupling
-        # can give to the stylus, against the free-stylus oscillation with delay. Off by default.
-        self.declare_parameter('tank_enabled', False)
-        self.declare_parameter('tank_energy_max', 0.02)        # [J]
-        self.declare_parameter('tank_refill_power', 0.05)      # [W]
 
         self._map = ClutchMapping(float(self.get_parameter('scale').value),
                                   float(self.get_parameter('yaw_deg').value))
@@ -145,11 +135,6 @@ class TouchToFranka(Node):
         self._target_filt = None
         self._fwd = DelayLine()      # local target -> robot
         self._bwd = DelayLine()      # robot pose -> coupling force
-        self._tank = EnergyTank(float(self.get_parameter('tank_energy_max').value),
-                                float(self.get_parameter('tank_refill_power').value))
-        self._stylus_prev = None     # (position [m], time [s]) for the stylus velocity
-        self._stylus_vel = [0.0, 0.0, 0.0]
-        self._last_tick = None
 
         self.create_subscription(PoseStamped, '/touch/pose', self._on_touch, 10)
         self.create_subscription(PoseStamped, '/franka/pose', self._on_franka, 10)
@@ -160,8 +145,6 @@ class TouchToFranka(Node):
         self._pub_stop = self.create_publisher(Twist, '/franka/cmd_vel', 10)
         self._pub_status = self.create_publisher(String, '/touch_to_franka/status', 10)
         self._pub_local = self.create_publisher(Point, '/touch_to_franka/target_local', 10)
-        # x = tank energy [J], y = power to the stylus before the tank [W], z = force scale
-        self._pub_energy = self.create_publisher(Vector3Stamped, '/touch_to_franka/energy', 10)
         self.create_subscription(Point, '/franka/workspace_centre', self._on_centre, 10)
         self._pub_force = self.create_publisher(Vector3Stamped, '/touch/force', 10)
         self.create_subscription(WrenchStamped, '/franka/wrench_ext', self._on_wrench, 10)
@@ -195,17 +178,6 @@ class TouchToFranka(Node):
 
     def _on_touch(self, msg):
         self._touch = (self._position(msg), time.monotonic())
-        # Stylus velocity [m/s] in touch_base, from the driver time stamps, low-pass 10 ms.
-        st = msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec
-        t = st if st > 0.0 else self._touch[1]
-        prev, self._stylus_prev = self._stylus_prev, (self._touch[0], t)
-        if prev is None or not 0.0 < t - prev[1] < 0.1:
-            self._stylus_vel = [0.0, 0.0, 0.0]
-            return
-        dt = t - prev[1]
-        k = dt / (0.01 + dt)
-        self._stylus_vel = [v + k * ((a - b) / dt - v)
-                            for v, a, b in zip(self._stylus_vel, self._touch[0], prev[0])]
 
     def _on_franka(self, msg):
         self._franka = (self._position(msg), time.monotonic())
@@ -294,7 +266,6 @@ class TouchToFranka(Node):
             self._map.engage(self._touch[0], franka[0])
             self._target_filt = None
             self._fwd.clear()
-            self._tank.reset()
             if bool(self.get_parameter('force_feedback_enabled').value):
                 if not self._fresh(self._wrench, 'wrench_timeout'):
                     self._map.release()
@@ -339,7 +310,6 @@ class TouchToFranka(Node):
             self._buttons.unlatch()
         self._ff.reset()
         self._ff_force = [0.0, 0.0, 0.0]
-        self._tank.reset()
         if (bool(self.get_parameter('walls_enabled').value) or
                 bool(self.get_parameter('force_feedback_enabled').value) or
                 bool(self.get_parameter('pp_enabled').value)):
@@ -348,8 +318,6 @@ class TouchToFranka(Node):
         self.get_logger().warn(f'RELEASED ({reason}).')
 
     def _on_timer(self):
-        now = time.monotonic()
-        dt, self._last_tick = (0.0 if self._last_tick is None else now - self._last_tick), now
         if not self._map.engaged:
             return
         if not self._fresh(self._touch, 'touch_timeout'):
@@ -417,17 +385,7 @@ class TouchToFranka(Node):
                                        + ', '.join(f'{v:+.2f}' for v in fw) + ') N')
             self._wall_active = active
             f = [a + b for a, b in zip(f, fw)]
-        f = limit_norm(f, float(self.get_parameter('max_force').value))
-        if bool(self.get_parameter('tank_enabled').value) and 0.0 < dt < 0.1:
-            self._tank.energy_max = float(self.get_parameter('tank_energy_max').value)
-            self._tank.refill_power = float(self.get_parameter('tank_refill_power').value)
-            power = sum(a * b for a, b in zip(f, self._stylus_vel))
-            f = self._tank.limit(f, self._stylus_vel, dt)
-            m = Vector3Stamped()
-            m.header.stamp = self.get_clock().now().to_msg()
-            m.vector.x, m.vector.y, m.vector.z = self._tank.energy, power, self._tank.scale
-            self._pub_energy.publish(m)
-        self._publish_force(f)
+        self._publish_force(limit_norm(f, float(self.get_parameter('max_force').value)))
 
     def _publish_status(self):
         self._pub_status.publish(String(data='engaged' if self._map.engaged else 'released'))

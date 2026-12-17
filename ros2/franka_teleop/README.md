@@ -83,10 +83,6 @@ p_target = p_franka0 + scale * (p_touch - p_touch0)
 - Button 2 toggles the gripper (`/franka/gripper`).
 - Touch force (`pp_enabled`): `F = K e + D de/dt` on the robot–stylus position error.
 - Delay study: `delay_forward` / `delay_backward` [s] inject a delay in each direction.
-  `tank_enabled` adds an energy tank on the stylus (`tank_energy_max` J, `tank_refill_power` W):
-  the coupling cannot give the stylus more energy than the tank holds, against the free-stylus
-  oscillation with delay. Tank state on `/touch_to_franka/energy` (x energy, y power, z force
-  scale).
 - `touch_base` and the FR3 base have the same orientation in the lab (x right, y away,
   z up), so `yaw_deg = 0`. Parameters: [config/touch_to_franka.yaml](config/touch_to_franka.yaml).
 
