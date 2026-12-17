@@ -82,6 +82,7 @@ p_target = p_franka0 + scale * (p_touch - p_touch0)
   automatically if `/touch/pose` stops or the robot reports an error.
 - Button 2 toggles the gripper (`/franka/gripper`).
 - Touch force (`pp_enabled`): `F = K e + D de/dt` on the robot–stylus position error.
+- Delay study: `delay_forward` / `delay_backward` [s] inject a delay in each direction.
 - `touch_base` and the FR3 base have the same orientation in the lab (x right, y away,
   z up), so `yaw_deg = 0`. Parameters: [config/touch_to_franka.yaml](config/touch_to_franka.yaml).
 

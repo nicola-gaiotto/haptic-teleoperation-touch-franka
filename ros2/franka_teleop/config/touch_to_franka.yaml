@@ -37,3 +37,6 @@ touch_to_franka:
     gripper_button: 1
     clutch_double_click: 0.3        # [s] double click on the clutch button = clutch stays engaged until the next press (0 = off)
     gripper_topic: "/franka/gripper"
+    # Delay study (lab 2026-12-15): injected delays, live with ros2 param set
+    delay_forward: 0.0              # [s] target -> robot
+    delay_backward: 0.0             # [s] robot position -> coupling force
