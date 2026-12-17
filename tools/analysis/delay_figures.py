@@ -9,7 +9,7 @@ Usage: delay_figures.py <dir> <out_dir>
   dly_FFF_BBB  injected forward/backward delay in ms (touch_to_franka delay_forward /
                delay_backward); free motion with button 1 held, bin contacts, pushes;
   rel_000b, rel_025, rel_050, rel_050_k50   release test (clutch latched, stylus pushed and let go).
-Figures: delay_R0_scheme, delay_R1_effect, delay_R2_tracking_example, delay_R4_oscillation,
+Figures: delay_R1_effect, delay_R2_tracking_example, delay_R4_oscillation,
 delay_R5_release_test, delay_R6_oscillation_vs_delay (.png and .pdf). Tables of the numbers
 are printed.
 """
@@ -165,8 +165,6 @@ def main():
     axs[-1].set_xlabel('time [s]')
     ft.save(fig, a.out, 'delay_R6_oscillation_vs_delay')
 
-    # R0: where the two delays are injected
-    scheme(a.out)
 
 
 def oscillation(t, x):
@@ -178,38 +176,6 @@ def oscillation(t, x):
     n = 8192                                   # zero padding: finer frequency grid
     Z = np.abs(np.fft.rfft(yb * np.hanning(len(yb)), n)); fz = np.fft.rfftfreq(n, 0.01)
     return float(np.ptp(yb)), float(fz[np.argmax(Z)])
-
-
-def scheme(out):
-    """Block diagram: Touch -> forward delay -> robot; robot position -> backward delay -> force."""
-    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
-    fig, ax = plt.subplots(figsize=(9, 3.4)); ax.set_xlim(0, 10); ax.set_ylim(-0.15, 4); ax.axis('off')
-
-    def box(x, y, w, h, text, fc='#F2F2F2', ec='#555555', ls='-'):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0.05', fc=fc, ec=ec, lw=1.2, ls=ls))
-        ax.text(x + w / 2, y + h / 2, text, ha='center', va='center', fontsize=10)
-
-    def arrow(p, q, text=None, dy=0.15):
-        ax.add_patch(FancyArrowPatch(p, q, arrowstyle='-|>', mutation_scale=14, lw=1.3, color='#333333'))
-        if text:
-            ax.text((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + dy, text, ha='center', va='bottom', fontsize=8.5,
-                    color='#333333')
-
-    box(0.2, 1.3, 1.6, 1.4, 'Touch\n(operator)')
-    box(8.2, 1.3, 1.6, 1.4, 'FR3 robot\n(admittance,\nlocal contact)')
-    box(4.0, 2.6, 2.0, 0.8, 'forward delay\ndelay_forward', fc='#FBE3B5', ec=ORANGE, ls='--')
-    box(4.0, 0.6, 2.0, 0.8, 'backward delay\ndelay_backward', fc='#CFE3F2', ec=BLUE, ls='--')
-    box(0.2, 0.05, 1.6, 0.75, 'F = K e + D de/dt\ne = robot - stylus', fc='white')
-    arrow((1.8, 2.4), (4.0, 3.0), 'stylus position (target)')
-    arrow((6.0, 3.0), (8.2, 2.4), 'delayed target')
-    arrow((8.2, 1.6), (6.0, 1.0), 'robot position')
-    arrow((4.0, 0.8), (1.85, 0.45), 'delayed robot position', dy=0.12)
-    arrow((1.0, 0.85), (1.0, 1.25))
-    ax.text(1.1, 1.0, 'force', fontsize=8.5, color='#333333', va='center')
-    ax.text(6.0, 0.15, 'Only the coupling between the two devices is delayed; the robot contact control and '
-            'the clutch release are not.', ha='center', fontsize=8.5, color=GREY)
-    ft.save(fig, out, 'delay_R0_scheme')
-
 
 if __name__ == '__main__':
     main()
