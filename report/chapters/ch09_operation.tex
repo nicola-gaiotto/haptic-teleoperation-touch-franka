@@ -92,6 +92,20 @@ ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: true}"
 ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: false}"
 \end{lstlisting}
 
+\paragraph{All terminals with one command.} The script \code{tools/lab/start\_session.sh} opens
+the five terminals above, each with its title and environment. Terminal~3 waits for Enter before
+the robot node starts and moves to the ready pose. The script never enables the robot: in
+terminal~5 the enable command is already in the history, so press Up and then Enter (Up twice
+gives the disable command). With \code{-{}-record NAME} it also opens the recording terminal of
+\cref{sec:recording}, and \code{-{}-dry-run} only prints the commands. The defaults (workspace,
+ROS~2 setup, conda environment, robot address) are those of the lab PC, and the script needs
+\code{gnome-terminal}.
+
+\begin{lstlisting}[title={Any terminal: open the five terminals, plus a recording named run}]
+cd ~/franka_ws/src/haptic-teleoperation-touch-franka
+tools/lab/start_session.sh --record run
+\end{lstlisting}
+
 The move to the ready pose in terminal~3 took about \SI{14}{\second}. Do not hold button~1 while
 enabling the robot. Once the robot is enabled, the stylus buttons work as follows
 (\cref{fig:stylus-buttons}):
@@ -136,7 +150,8 @@ directory; its name, here \code{run}, is followed by the time of day.
 conda deactivate
 source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
 ros2 bag record -o run_$(date +%H%M) /touch/pose /touch/buttons /franka/target /franka/pose \
-  /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd
+  /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd \
+  /touch_to_franka/target_local
 \end{lstlisting}
 
 The scripts in \code{tools/analysis} read the recordings directly and do not need ROS~2, only
