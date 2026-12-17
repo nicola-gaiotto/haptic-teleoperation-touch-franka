@@ -6,7 +6,8 @@ serif fonts as in make_figures.py, stylus in blue and robot in orange as in the 
 Usage (from the repository root):
     python3 report/scripts/make_figures_tools.py --final <video_1709 bag dir> \
         --delay <folder with the dly_* and rel_* bag dirs> --out report/figures
-Writes final_B_delay_error_vs_speed.pdf, delay_R1_effect.pdf and delay_R5_release_test.pdf.
+Writes final_B_delay_error_vs_speed.pdf, delay_R1_effect.pdf, delay_R2_tracking_example.pdf
+and delay_R6_oscillation_vs_delay.pdf.
 """
 import argparse
 import os
@@ -50,7 +51,7 @@ def main():
                     os.path.join(a.out, 'final_B_delay_error_vs_speed.pdf'))
         ft.TOPICS = DELAY_TOPICS
         run(dfig, [a.delay, tmp])
-        for name in ('delay_R1_effect', 'delay_R5_release_test'):
+        for name in ('delay_R1_effect', 'delay_R2_tracking_example', 'delay_R6_oscillation_vs_delay'):
             shutil.copy(os.path.join(tmp, name + '.pdf'), os.path.join(a.out, name + '.pdf'))
 
 

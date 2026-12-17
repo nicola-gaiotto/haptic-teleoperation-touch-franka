@@ -156,7 +156,7 @@ def main():
     print('release window          stylus p-p [cm]  freq [Hz]')
     for ax, (n, title, t0) in zip(axs, cases):
         (ts, xs), (tr, xr) = window(bag(n), t0, t0 + 6.0)
-        ax.plot(ts, xs, color=ORANGE, label='stylus'); ax.plot(tr, xr, color=BLUE, label='robot')
+        ax.plot(ts, xs, color=STYLUS, label='stylus'); ax.plot(tr, xr, color=ROBOT, label='robot')
         pp, f = oscillation(ts, xs)
         print(f'{n:22s} {pp:10.1f} {f:12.1f}')
         txt = 'stable' if pp < 4 else f'oscillates: {pp:.0f} cm peak to peak, {f:.1f} Hz'

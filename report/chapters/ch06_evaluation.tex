@@ -250,12 +250,25 @@ robot, which is local and not delayed.
   \label{fig:delay-effect}
 \end{figure}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{delay_R2_tracking_example.pdf}
+  \caption{Left-right position of the target from the stylus and of the robot, \SI{4}{\second} of
+    back-and-forth motion with the same delay in both directions. The motions were made by hand,
+    so the amplitudes differ between the panels.}
+  \label{fig:delay-tracking}
+\end{figure}
+
+\Cref{fig:delay-tracking} shows the lag growing with the delay during back-and-forth motion.
+
 The delay matters most when the stylus is left free. In a release test the clutch was latched,
 the stylus pushed 5--\SI{7}{\centi\metre} by hand and released (\cref{fig:release}). Without
-delay all nine releases were stable. With 25 or \SI{50}{\milli\second} in the robot-to-Touch
-direction the stylus oscillated at about \SI{2.5}{\hertz}, $\pm\SI{6}{\centi\metre}$, with the
-stylus force saturated, and the second oscillation ended with a robot reflex: the oscillating
-stylus moved the robot back and forth. Doubling the damping $D_h$ to 3 left one oscillation in
+delay all nine releases were stable. Already with \SI{25}{\milli\second} in the robot-to-Touch
+direction the stylus oscillated, \SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the
+stylus force saturated; with \SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at
+\SI{2.3}{\hertz}, and with \SI{100}{\milli\second}, after a hand push on the robot,
+\SI{19}{\centi\metre} at \SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre},
+and at both 25 and \SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling the damping $D_h$ to 3 left one oscillation in
 nine releases, again followed by a reflex; halving the stiffness $K_h$ to
 \SI{50}{\newton\per\metre} made all 15 releases stable, but it also halves the force felt for the
 same position error. This is the trade-off between stability and transparency of
@@ -263,9 +276,10 @@ same position error. This is the trade-off between stability and transparency of
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{delay_R5_release_test.pdf}
-  \caption{Release test: left-right position of the free stylus and of the robot without delay,
-    with \SI{50}{\milli\second} from robot to Touch, and with the same delay and
-    $K_h = \SI{50}{\newton\per\metre}$.}
+  \includegraphics[width=0.92\linewidth]{delay_R6_oscillation_vs_delay.pdf}
+  \caption{Free stylus and robot, left-right position, \SI{6}{\second} around a release for each
+    delay from robot to Touch (the \SI{100}{\milli\second} case follows a hand push on the robot
+    instead of a release), and with \SI{50}{\milli\second} and $K_h = \SI{50}{\newton\per\metre}$.
+    Same scale in all panels.}
   \label{fig:release}
 \end{figure}
