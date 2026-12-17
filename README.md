@@ -100,7 +100,8 @@ haptic-teleoperation-touch-franka/
 │   ├── usb/                  ← direct USB tests of the motors, button sniffer
 │   ├── calibration/          ← kinematic, gravity, friction and force calibration
 │   ├── analysis/             ← tracking reports and figures from rosbags
-│   └── monitoring/           ← pose monitor used in Deliverable 1
+│   ├── monitoring/           ← pose monitor used in Deliverable 1
+│   └── lab/                  ← start_session.sh: opens the five terminals on the lab PC
 ├── calibration/              ← calibration results of my device (JSON)
 ├── data/                     ← USB captures of the zero-current problem, kinematics log
 └── third_party/              ← patch for the Deliverable 1 driver (not copied)
@@ -142,6 +143,9 @@ ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
 ros2 topic pub --once -w 1 /touch/target geometry_msgs/msg/Point "{x: 0.05, y: 0.0, z: 0.0}"
 ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: false}"   # hold the stylus: it drops
 ```
+
+**Unit tests (no ROS, no hardware):** `cd ros2/franka_teleop && python3 -m pytest -q test`, and
+the same in `ros2/touch_raw_driver`. GitHub runs them on every push (workflow *Unit tests*).
 
 Keyboard teleoperation of the Touch: `ros2 launch touch_teleop teleop.launch.py`
 ([details](docs/03_keyboard_teleoperation.md)). Development PC setup (Ubuntu 24.04, ROS 2

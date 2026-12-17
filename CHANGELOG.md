@@ -5,12 +5,21 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- tools/lab/start_session.sh: opens the five lab terminals with the right environment
+  (asks before the robot moves; never enables the robot).
+- GitHub Actions workflow *Unit tests*: runs the pytest suites of franka_teleop and
+  touch_raw_driver on Python 3.10 and 3.12 at every push.
+- docs/10, "Time delay": tracking at four delays and oscillation against the delay figures.
 - touch_to_franka: injected time delays for the delay study (professor, 2026-12-14):
   `delay_forward` (target to the robot) and `delay_backward` (robot position used by the
   position-position coupling), in seconds, default 0, live with `ros2 param set`. The undelayed
   target is published on `/touch_to_franka/target_local`. Lab 2026-12-15: delay study
   (docs/10, section "Time delay"); figures and numbers from `tools/analysis/delay_figures.py`.
 ### Changed
+- Delay study extended to 250, 350 and 500 ms each way (lab 2026-12-17, normal use, no
+  oscillation): docs/10 table and figures R1/R2 (R2 now at 0, 100, 250 and 500 ms); release
+  test described as a worst case (free stylus can oscillate with 100 N/m even without added
+  delay when released sharply).
 - tools/analysis/delay_figures.py: new figure delay_R6_oscillation_vs_delay (free stylus at 0/25/50/100 ms robot to Touch, and
   50 ms with a 50 N/m spring); delay_R2_tracking_example now shows 0, 50, 100 and 200 ms.
 - touch_teleop: the light blue workspace box is no longer drawn in RViz by default (new

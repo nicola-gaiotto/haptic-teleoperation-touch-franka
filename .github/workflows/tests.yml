@@ -1,0 +1,25 @@
+# Unit tests of the pure-Python parts (no ROS, no hardware): limits, clutch mapping,
+# delay line, Touch force and kinematics. Runs on every push and pull request.
+name: Unit tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']        # 3.10 = lab PC (franky_env), 3.12 = Ubuntu 24.04 laptop
+        package: [franka_teleop, touch_raw_driver]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install numpy pytest
+      - name: pytest ${{ matrix.package }}
+        working-directory: ros2/${{ matrix.package }}
+        run: python -m pytest -q test
