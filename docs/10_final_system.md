@@ -200,31 +200,38 @@ after a successful grasp and returns to 5 N when the gripper opens. The cost whi
 contact bound about 17 N instead of 13 N. Objects heavier than about 0.7 kg need a higher
 value (weight in N plus about 3 N).
 
-## Time delay (2026-12-15)
+## Time delay (2026-12-15, 2026-12-17)
 
-Requested by the professor (2026-12-14): small delays injected in both directions with
+Requested by the professor (2026-12-14): delays injected in both directions with
 `touch_to_franka` `delay_forward` (target to the robot) and `delay_backward` (robot position
 used by the stylus force), on top of the delay of the system itself (about 40 ms with the
-final configuration). Recordings `dly_FFF_BBB` (forward/backward in ms) and `rel_*`.
+final configuration), up to 500 ms each way. Recordings `dly_FFF_BBB` (forward/backward in ms;
+up to 200 ms on 2026-12-15, 250–500 ms on 2026-12-17) and `rel_*`. Normal use: stylus held
+in the hand, free motion with button 1 held and slow contacts with the bin.
 
 Same delay each way (free motion, 20–40 s per recording):
 
-| Injected each way [ms] | 0 | 25 | 50 | 100 | 150 | 200 |
-|---|---|---|---|---|---|---|
-| Robot lag behind the stylus [ms] | 40 | 70 | 90 | 140 | 200 | 250 |
-| Drag felt on the stylus, median [N] | 0.22 | 0.53 | 0.52 | 0.70 | 1.25 | 1.5 (limit) |
+| Injected each way [ms] | 0 | 25 | 50 | 100 | 150 | 200 | 250 | 350 | 500 |
+|---|---|---|---|---|---|---|---|---|---|
+| Robot lag behind the stylus [ms] | 40 | 70 | 90 | 140 | 200 | 250 | 300 | 390 | 550 |
+| Tracking error, RMS [mm] | 5.0 | 5.9 | 5.4 | 6.0 | 9.6 | 15.1 | 16.3 | 21.7 | 34.8 |
+| Drag felt on the stylus, median [N] | 0.22 | 0.53 | 0.52 | 0.70 | 1.25 | 1.5 (limit) | 1.5 | 1.5 | 1.5 |
 
-- The robot lag is the injected forward delay plus 40 ms. The operator feels the delay as a
-  drag on the stylus, which depends on the round-trip delay: 100 ms only forward or only
-  backward gives about the same drag as 50 ms each way.
-- Contacts with the bin stay at 7–14 N peak for every delay: the contact is handled by the
-  admittance on the robot, which is local and not delayed.
+- The robot lag is the injected forward delay plus 40–50 ms. The operator feels the delay as
+  a drag on the stylus, which depends on the round-trip delay: 100 ms only forward or only
+  backward gives about the same drag as 50 ms each way. From 200 ms each way the drag stays
+  at the force limit, so the stylus force no longer tells the operator much about the robot.
+- Contacts with the bin stay at 7–14 N for every delay (one 20 N peak at 500 ms): the contact
+  is handled by the admittance on the robot, which is local and not delayed.
+- No oscillation of the stylus or of the robot in normal use at any delay, up to 500 ms each
+  way (1 s round trip).
 
 ![Effect of the delay](media/delay_R1_effect.png)
 
 ![Tracking at four delays](media/delay_R2_tracking_example.png)
 
-Release test (clutch latched, stylus pushed 5–7 cm by hand and released):
+Release test, a worst case that does not happen in normal use: clutch latched, the stylus
+pushed 5–7 cm by hand and let go, so nobody holds it (2026-12-15):
 
 | Configuration | Pushes | Result |
 |---|---|---|
@@ -234,12 +241,16 @@ Release test (clutch latched, stylus pushed 5–7 cm by hand and released):
 | 50 ms, `pp_damping` 3 (instead of 1.5) | 9 | 8 stable, then an oscillation and a reflex |
 | 50 ms, `pp_stiffness` 50 N/m (instead of 100) | 15 | all stable |
 
-With the stylus left free, the coupling tolerates less than 25 ms of extra delay in the
-robot → Touch direction. More damping helps little; a softer coupling spring removes the
-oscillation but halves the force felt in contact (stability versus transparency, as
-discussed by Hokayem and Spong 2006). The robot reflexes in these tests followed the stylus
-oscillation, which moved the robot back and forth. Passivity-based coupling (wave variables)
-would be the standard remedy and is left as future work.
+With sharper releases (2026-12-17, stylus up to 1.8 m/s) the free stylus oscillates with
+the 100 N/m spring even without added delay (4 of 4 releases, about 2 Hz), because the
+system already has about 40 ms of its own; with 50 N/m it stays stable at 50 ms and
+oscillates from 75 ms. The hand holding the stylus adds mass and damping, which is
+consistent with no oscillation in normal use (hypothesis, not measured). More damping in the
+coupling helps little; a softer spring removes the oscillation but halves the force felt in
+contact (stability versus transparency, as discussed by Hokayem and Spong 2006). The robot
+reflexes in these tests followed the stylus oscillation, which moved the robot back and
+forth. Passivity-based coupling (wave variables, time-domain passivity) would be the
+standard remedy and is left as future work.
 
 ![Release test](media/delay_R5_release_test.png)
 
@@ -251,7 +262,7 @@ oscillation appears between 0 and 25 ms; with more delay it grows and slows down
 
 ![Oscillation against the delay](media/delay_R6_oscillation_vs_delay.png)
 
-Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags> <out_dir>`.
+Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`.
 
 ## Limitations and future work
 
