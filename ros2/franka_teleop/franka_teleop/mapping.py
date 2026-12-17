@@ -260,3 +260,56 @@ class DelayLine:
             del self._buf[:i]
         t, value = self._buf[0]
         return value, t
+
+
+
+class EnergyTank:
+    """Energy tank on the stylus port, a passivity layer for the delayed coupling (pure math,
+    unit-tested).
+
+    Time-domain passivity observer (Hannaford and Ryu, IEEE TRA 2002) with an energy tank as in
+    the two-layer approach of Franken, Stramigioli et al. (IEEE T-RO 2011). The force F sent to
+    the Touch and the stylus velocity v give the power the coupling delivers to the stylus,
+    P = F . v. The tank holds the energy the coupling may still give to the stylus:
+
+        E(k) = min(E(k-1) + refill_power dt - P(k) dt, energy_max).
+
+    Energy the stylus puts into the coupling (operator pushing against the spring) fills the
+    tank; a small refill_power stands for the energy that enters from the robot side (a hand
+    pushing the robot, the robot following the stylus), which this one-port observer does not
+    measure. When a step would take more than E, the force is scaled down so that it takes
+    exactly E: only the part of the force that injects energy is reduced, no damping force is
+    added, so it also works when the Touch force is saturated.
+
+    energy_max bounds what the stylus gets back after pushing into the spring: with the force
+    saturated at 1.5 N, a stylus pushed 5 cm into a contact stores 0.075 J but gets back at
+    most energy_max plus the refill, so a contact can feel less springy when the stylus is let
+    go. Raise energy_max if that matters more than the delay.
+
+    Replay of the lab recordings of 2026-12-15 (energy_max 0.02 J, refill 0.05 W): the force
+    would have been cut only during the free-stylus oscillations (about 1 W injected at the
+    peaks), never in stable releases, free motion or the bilateral hand-push video (below
+    0.02 W).
+    """
+
+    def __init__(self, energy_max=0.02, refill_power=0.05):
+        self.energy_max = float(energy_max)       # [J]
+        self.refill_power = float(refill_power)   # [W]
+        self.energy = self.energy_max
+        self.scale = 1.0                          # last force scale (1 = force unchanged)
+
+    def reset(self):
+        self.energy = self.energy_max
+        self.scale = 1.0
+
+    def limit(self, force, velocity, dt):
+        """Force [N] to send this step, after the energy check; updates the tank."""
+        self.energy = min(self.energy + self.refill_power * dt, self.energy_max)
+        work = sum(f * v for f, v in zip(force, velocity)) * dt     # energy given to the stylus
+        self.scale = 1.0
+        if work > self.energy:
+            self.scale = max(self.energy, 0.0) / work
+            force = [f * self.scale for f in force]
+            work = self.energy
+        self.energy = min(self.energy - work, self.energy_max)
+        return force

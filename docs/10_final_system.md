@@ -63,6 +63,11 @@ environment `franky_env`, workspace `~/franka_ws` (setup in [docs/05](05_touch_t
 The Touch nodes run with the system Python, `franka_teleop` with the conda Python.
 Keep the emergency stop at hand.
 
+Shortcut: `~/franka_ws/src/haptic-teleoperation-touch-franka/tools/lab/start_session.sh` opens
+the five terminals below with their titles (add `--record NAME` for a sixth one recording a
+bag). Terminal 3 asks before the robot moves to the ready pose; the robot is enabled only by
+hand in terminal 5 (the command is in its history: press Up).
+
 ```bash
 # Terminal 1: Touch driver
 conda deactivate

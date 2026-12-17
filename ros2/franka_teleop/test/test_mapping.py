@@ -190,3 +190,47 @@ def test_delay_line_zero_delay_gives_newest():
     assert d.get(0.01, 0.0)[0] == 'b'
     d.clear()
     assert d.get(1.0, 0.0) is None
+
+
+def test_energy_tank_passive_spring_is_unchanged():
+    # Static robot, stylus oscillating on a spring: the energy the spring gives back is the
+    # energy the stylus put in (0.045 J here, below energy_max), so the force is not cut.
+    import math
+    from franka_teleop.mapping import EnergyTank
+    tank = EnergyTank(energy_max=0.1, refill_power=0.0)
+    dt, k = 0.01, 100.0
+    for i in range(400):
+        t = i * dt
+        x, v = 0.03 * math.sin(2 * math.pi * 2 * t), 0.03 * 2 * math.pi * 2 * math.cos(2 * math.pi * 2 * t)
+        f = [-k * x, 0.0, 0.0]
+        out = tank.limit(f, [v, 0.0, 0.0], dt)
+        assert abs(out[0] - f[0]) < 0.05 * abs(f[0]) + 0.05     # at most small sampling effects
+
+
+def test_energy_tank_cuts_sustained_injection():
+    # A force always along the velocity (an active, oscillation-pumping coupling) can only give
+    # the tank content plus the refill: about refill_power on average.
+    from franka_teleop.mapping import EnergyTank
+    tank = EnergyTank(energy_max=0.02, refill_power=0.05)
+    dt, given = 0.01, 0.0
+    for _ in range(500):                                   # 5 s
+        out = tank.limit([1.0, 0.0, 0.0], [0.5, 0.0, 0.0], dt)
+        given += out[0] * 0.5 * dt
+        assert 0.0 <= out[0] <= 1.0
+    assert given <= 0.02 + 0.05 * 5.0 + 1e-9               # 0.27 J instead of 2.5 J
+    assert tank.scale < 0.2
+
+
+def test_energy_tank_fills_from_operator_and_resets():
+    from franka_teleop.mapping import EnergyTank
+    tank = EnergyTank(energy_max=0.02, refill_power=0.0)
+    tank.limit([1.0, 0.0, 0.0], [1.0, 0.0, 0.0], 0.02)     # empties the tank
+    assert tank.energy == 0.0
+    tank.limit([-1.0, 0.0, 0.0], [0.5, 0.0, 0.0], 0.01)    # operator pushes against the force
+    assert abs(tank.energy - 0.005) < 1e-12
+    for _ in range(10):
+        tank.limit([-1.0, 0.0, 0.0], [0.5, 0.0, 0.0], 0.01)
+    assert tank.energy == 0.02                             # capped
+    tank.limit([1.0, 0.0, 0.0], [1.0, 0.0, 0.0], 0.02)
+    tank.reset()
+    assert tank.energy == 0.02 and tank.scale == 1.0

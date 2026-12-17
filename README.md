@@ -100,7 +100,8 @@ haptic-teleoperation-touch-franka/
 │   ├── usb/                  ← direct USB tests of the motors, button sniffer
 │   ├── calibration/          ← kinematic, gravity, friction and force calibration
 │   ├── analysis/             ← tracking reports and figures from rosbags
-│   └── monitoring/           ← pose monitor used in Deliverable 1
+│   ├── monitoring/           ← pose monitor used in Deliverable 1
+│   └── lab/                  ← start_session.sh: opens the five terminals on the lab PC
 ├── calibration/              ← calibration results of my device (JSON)
 ├── data/                     ← USB captures of the zero-current problem, kinematics log
 └── third_party/              ← patch for the Deliverable 1 driver (not copied)
