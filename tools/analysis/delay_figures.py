@@ -87,8 +87,9 @@ def main():
     for n in names:
         print(f"{n:14s} {res[n]['delay']:8.0f} {res[n]['err']:12.1f} {res[n]['force']:14.2f}")
     lab = [str(int(n.split('_')[1])) for n in sym]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9, 3.6))
+    fig, (a1, a3, a2) = plt.subplots(1, 3, figsize=(13.5, 3.6))
     for ax, key, fmt, title in ((a1, 'delay', '{:.0f}', 'Robot lag behind the stylus [ms]'),
+                                (a3, 'err', '{:.0f}', 'Tracking error, RMS [mm]'),
                                 (a2, 'force', '{:.2f}', 'Drag felt on the stylus, free motion [N]')):
         vals = [res[n][key] for n in sym]
         for r, v in zip(ax.bar(lab, vals, color=BLUE, width=0.6), vals):
