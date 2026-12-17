@@ -22,7 +22,10 @@ In the terms of Lawrence \citep{lawrence1993}, the position--position coupling w
 stability rather than transparency. Direct reflection of the force estimate oscillated with a
 small dead band, and its error of up to \SI{25}{\newton} in fast free motion would be felt as a
 contact that does not exist (\cref{sec:force-feedback}). The coupling has neither problem, at the cost of a light drag in free
-motion, which the operator feels as the tracking error of the robot.
+motion, which the operator feels as the tracking error of the robot. The delay study measured the
+same trade-off: in normal use the coupling stayed stable up to \SI{500}{\milli\second} each way,
+and with the stylus left free a softer spring tolerated more delay, with less force on the stylus
+for the same error (\cref{sec:eval-delay}).
 
 \section{Limitations}
 \begin{itemize}
@@ -56,12 +59,11 @@ system the robot follows the stylus 60--\SI{70}{\milli\second} behind, with a tr
 cube stay steady at 6 to \SI{12}{\newton} with up to about \SI{1.3}{\newton} on the stylus, and the
 stylus follows the robot when the robot is pushed by hand.
 
-Four extensions would address the limitations above. A controller running in C++ at
+Four extensions would take the system further. A controller running in C++ at
 \SI{1}{\kilo\hertz} on \code{libfranka} would allow a true Cartesian impedance and faster
 tracking without the reflexes. It needs software that is not installed on the lab PC, and the
 advisor had asked to use \code{franky}, so it was left for future work. A wrist force/torque sensor, or at least the load of the held
 object in the robot model, would allow smaller contact forces. Orientation teleoperation would use
-the gimbal of the Touch. Finally, with an added delay the coupling stayed stable in normal use up
-to \SI{500}{\milli\second} each way, but the free stylus can oscillate (\cref{sec:eval-delay}); a
-passivity-based coupling, such as wave variables or time-domain passivity \citep{hokayem2006},
-would be the standard remedy.
+the gimbal of the Touch. Finally, a passivity-based coupling, such as wave variables or
+time-domain passivity \citep{hokayem2006}, is the usual way to keep the coupling stable under
+delay without lowering its stiffness.

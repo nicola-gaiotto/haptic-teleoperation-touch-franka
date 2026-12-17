@@ -188,9 +188,7 @@ default goes into \code{teleop\_final.yaml}, followed by a build (\cref{sec:buil
         (\cref{sec:eval-contact}).
   \item \emph{Added delay} (\cref{sec:eval-delay}): \code{delay\_forward} and
         \code{delay\_backward} of \code{touch\_to\_franka}, in seconds, 0 by default. Release the
-        clutch before changing them. Hold the stylus: left free, it can oscillate even without
-        added delay, and more easily with a delay in the backward direction; in that case press
-        button~1 once.
+        clutch before changing them, and keep the stylus in your hand while a delay is set.
   \item \emph{Heavier objects}: the dead band while holding is \SI{9}{\newton}, enough for the
         \SI{0.5}{\kilo\gram} bag. If the robot becomes slow and jerky while carrying a heavier
         object, raise \code{admittance\_deadband\_holding} to about the weight in newtons plus
@@ -205,10 +203,12 @@ default goes into \code{teleop\_final.yaml}, followed by a build (\cref{sec:buil
         almost extended, the robot refused commands or stopped with reflexes.
   \item There is no workspace limit. The admittance bounds the force in contact, and the robot
         stops with a reflex at about \SI{30}{\newton}; fragile objects still need care.
-  \item Do not hold button~1 while enabling the robot, and let go of the stylus only with the
-        clutch released, unless it was latched on purpose.
-  \item With the clutch latched the stylus moves by itself when the robot is pushed. Keep a hand
-        near it; if it starts to oscillate, press button~1 once.
+  \item Do not hold button~1 while enabling the robot.
+  \item Release the clutch before letting go of the stylus: let go of button~1, or click it once
+        if the clutch is latched.
+  \item The clutch is latched on purpose only for the hand-push demonstration, where the stylus
+        moves by itself when the robot is pushed. Keep a hand near it; if it starts to
+        oscillate, click button~1 once.
   \item Start the Touch with the stylus in the inkwell and hold the stylus when the motors are
         switched off. Stop the driver with Ctrl+C, never with \code{kill -9}, which would skip
         the zero-current shutdown. Unplugging the power supply of the Touch stops its motors at

@@ -272,35 +272,37 @@ oscillated at any delay, up to \SI{500}{\milli\second} each way.
 
 \Cref{fig:delay-tracking} shows the lag growing with the delay during back-and-forth motion.
 
-A release test is the worst case, which does not happen in normal use: the clutch was latched,
-the stylus pushed 5--\SI{7}{\centi\metre} by hand and let go, so that nobody held it
-(\cref{fig:release}). In the first series, without added delay, all nine releases were stable.
-With \SI{25}{\milli\second} in the robot-to-Touch direction the stylus oscillated,
-\SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the stylus force saturated; with
-\SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at \SI{2.3}{\hertz}, and with
-\SI{100}{\milli\second}, after a hand push on the robot, \SI{19}{\centi\metre} at
-\SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre}, and at both 25 and
-\SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling the damping $D_h$
-to 3 left one oscillation in nine releases, again followed by a reflex; halving the stiffness
-$K_h$ to \SI{50}{\newton\per\metre} made all 15 releases at \SI{50}{\milli\second} stable.
+The release test checks the coupling with nobody holding the stylus, which in normal use the
+clutch prevents: the clutch was latched, the stylus pushed 5--\SI{7}{\centi\metre} by hand and let
+go (\cref{fig:release}). With $K_h = \SI{100}{\newton\per\metre}$ and gentle releases, the nine
+releases without added delay were stable. With \SI{25}{\milli\second} in the robot-to-Touch
+direction the stylus oscillated, \SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the
+stylus force saturated; with \SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at
+\SI{2.3}{\hertz}, and with \SI{100}{\milli\second}, after a hand push on the robot,
+\SI{19}{\centi\metre} at \SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre}, and
+at both 25 and \SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling
+the damping $D_h$ to 3 left one oscillation in nine releases, again followed by a reflex, while
+halving the stiffness $K_h$ to \SI{50}{\newton\per\metre} made all 15 releases at
+\SI{50}{\milli\second} stable.
 
-In a second series the stylus was released more sharply, at up to \SI{1.8}{\metre\per\second}. With
-$K_h = \SI{100}{\newton\per\metre}$ it then oscillated at about \SI{2}{\hertz} even without added
-delay (four releases out of four), since the system already has about \SI{40}{\milli\second} of its
-own; with \SI{50}{\newton\per\metre} it stayed stable at \SI{50}{\milli\second} and oscillated
-from \SI{75}{\milli\second}. So no delay limit can be given for the free stylus: the outcome
-depends on how it is released. \hypothesis{the hand holding the stylus adds mass and damping,
-which is why nothing oscillated in normal use.} A softer spring removes the oscillation but halves
-the force felt for the same position error; this is the trade-off between stability and
-transparency of \cref{ch:background} \citep{lawrence1993,hokayem2006}.
+How much delay the free stylus tolerates also depends on how sharply it is let go. In a second
+series the stylus was released at up to \SI{1.8}{\metre\per\second}. With
+$K_h = \SI{100}{\newton\per\metre}$ it oscillated at about \SI{2}{\hertz} already with no added
+delay, when the robot still lags the stylus by about \SI{40}{\milli\second}; with
+\SI{50}{\newton\per\metre} it stayed stable at \SI{50}{\milli\second} and oscillated from
+\SI{75}{\milli\second}. A softer spring lets the free stylus tolerate more delay but halves the
+force felt for the same position error: under delay, the position--position coupling shows the
+trade-off between stability and transparency introduced in \cref{ch:background}
+\citep{lawrence1993,hokayem2006}. \hypothesis{the hand holding the stylus adds mass and damping,
+which is why nothing oscillated in normal use.}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.92\linewidth]{delay_R6_oscillation_vs_delay.pdf}
-  \caption{Release test, first series: free stylus and robot, left-right position,
-    \SI{6}{\second} around a release for each delay from robot to Touch (the
-    \SI{100}{\milli\second} case follows a hand push on the robot instead of a release), and with
-    \SI{50}{\milli\second} and $K_h = \SI{50}{\newton\per\metre}$. Same scale in all panels.
-    Sharper releases oscillated also without delay (see text).}
+  \caption{Release test with the stylus left free, gentle releases: stylus and robot,
+    left-right position, \SI{6}{\second} around a release for each delay from robot to Touch
+    with $K_h = \SI{100}{\newton\per\metre}$ (the \SI{100}{\milli\second} case follows a hand push
+    on the robot instead of a release), and with \SI{50}{\milli\second} and
+    $K_h = \SI{50}{\newton\per\metre}$. Same scale in all panels.}
   \label{fig:release}
 \end{figure}
