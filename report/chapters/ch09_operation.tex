@@ -173,8 +173,9 @@ default goes into \code{teleop\_final.yaml}, followed by a build (\cref{sec:buil
         (\cref{sec:eval-contact}).
   \item \emph{Added delay} (\cref{sec:eval-delay}): \code{delay\_forward} and
         \code{delay\_backward} of \code{touch\_to\_franka}, in seconds, 0 by default. Release the
-        clutch before changing them. With the stylus left free, \SI{25}{\milli\second} in the
-        backward direction already made it oscillate; in that case press button~1 once.
+        clutch before changing them. Hold the stylus: left free, it can oscillate even without
+        added delay, and more easily with a delay in the backward direction; in that case press
+        button~1 once.
   \item \emph{Heavier objects}: the dead band while holding is \SI{9}{\newton}, enough for the
         \SI{0.5}{\kilo\gram} bag. If the robot becomes slow and jerky while carrying a heavier
         object, raise \code{admittance\_deadband\_holding} to about the weight in newtons plus

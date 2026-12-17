@@ -3,7 +3,7 @@
 # Part of haptic-teleoperation-touch-franka - Copyright (c) 2026 Nicola Gaiotto
 """Delay-study figures and numbers of docs/10 (lab 2026-12-15). No ROS needed.
 
-Usage: delay_figures.py <dir> <out_dir>
+Usage: delay_figures.py <dir> <out_dir>   (dly_ bags of 2026-12-15 and 2026-12-17 in one folder)
 
 <dir> holds the bag folders of the study:
   dly_FFF_BBB  injected forward/backward delay in ms (touch_to_franka delay_forward /
@@ -34,7 +34,7 @@ def interp(a, t):
     return np.column_stack([np.interp(t, a[:, 0], a[:, k]) for k in range(1, a.shape[1])])
 
 
-def lag(segments, max_lag=0.6, fs=100):
+def lag(segments, max_lag=1.0, fs=100):
     """Shift [s] of b behind a that minimises the squared difference, over (a, b) segments
     sampled at fs (the shift never crosses a segment boundary)."""
     best = None
@@ -100,10 +100,10 @@ def main():
     a2.text(-0.4, 1.53, 'Touch force limit (commanded)', fontsize=8, color=GREY)
     ft.save(fig, a.out, 'delay_R1_effect')
 
-    # R2: back-and-forth motion, 0 / 50 / 100 / 200 ms each way
+    # R2: back-and-forth motion, 0 / 100 / 250 / 500 ms each way
     fig, axs = plt.subplots(2, 2, figsize=(9, 6))
     axs = axs.ravel()
-    for ax, n in zip(axs, ('dly_000_000', 'dly_050_050', 'dly_100_100', 'dly_200_200')):
+    for ax, n in zip(axs, ('dly_000_000', 'dly_100_100', 'dly_250_250', 'dly_500_500')):
         d = bag(n); tl = d['/touch_to_franka/target_local']; t = tl[:, 0]
         held = np.interp(t, d['/touch/buttons'][:, 0], d['/touch/buttons'][:, 1]) > 0.5
         best = None

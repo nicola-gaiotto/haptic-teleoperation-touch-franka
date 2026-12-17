@@ -218,27 +218,37 @@ is now applied automatically while the gripper holds an object.
 After the final demonstration the supervisor asked how the system behaves when a small
 communication delay is added in each direction. The coupling node was extended to delay the
 target sent to the robot (forward) and, separately, the robot position used for the force on the
-stylus (backward), without delaying the clutch release. The recordings are named
-\code{dly\_FFF\_BBB}, with the two delays in milliseconds, and \code{rel\_*}.
+stylus (backward), without delaying the clutch release. The delays went up to
+\SI{500}{\milli\second} each way, on top of the delay of the system itself. The recordings are
+named \code{dly\_FFF\_BBB}, with the two delays in milliseconds, and \code{rel\_*}. In normal
+use the operator held the stylus, moved the robot in free motion with button~1 held and made slow
+contacts with the bin.
 
 With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
-was the forward delay plus about \SI{40}{\milli\second}. The operator feels the delay as a drag on
-the stylus, which grows with the delay. With \SI{100}{\milli\second} in one direction only the
-median drag was \SI{0.60}{\newton} (robot to Touch) and \SI{0.77}{\newton} (Touch to robot), of
-the same order as with 50 or \SI{100}{\milli\second} each way. Contacts with the bin stayed at 7 to
-\SI{14}{\newton} peak for every delay, because the contact is handled by the admittance on the
-robot, which is local and not delayed.
+was the forward delay plus 40 to \SI{50}{\milli\second}, and the tracking error grew from 5 to
+\SI{35}{\milli\metre} RMS. The operator feels the delay as a drag on the stylus, which grows with
+the delay. With \SI{100}{\milli\second} in one direction only the median drag was
+\SI{0.60}{\newton} (robot to Touch) and \SI{0.77}{\newton} (Touch to robot), of the same order as
+with 50 or \SI{100}{\milli\second} each way. From \SI{200}{\milli\second} each way the drag stays
+at the force limit, so the stylus force no longer tells the operator much about the robot.
+Contacts with the bin peaked at 7 to \SI{14}{\newton} at every delay, with one peak of
+\SI{20}{\newton} at \SI{500}{\milli\second}, because the contact is handled by the admittance on
+the robot, which is local and not delayed. In normal use neither the stylus nor the robot
+oscillated at any delay, up to \SI{500}{\milli\second} each way.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Free motion with the same delay injected in both directions.}
+  \caption{Free motion with the same delay injected in both directions, stylus held. From
+    \SI{200}{\milli\second} the drag is at the force limit of \SI{1.5}{\newton}.}
   \label{tab:delay}
-  \begin{tabular}{@{}lcccccc@{}}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lccccccccc@{}}
     \toprule
-    Delay each way [ms] & 0 & 25 & 50 & 100 & 150 & 200 \\
+    Delay each way [ms] & 0 & 25 & 50 & 100 & 150 & 200 & 250 & 350 & 500 \\
     \midrule
-    Robot lag behind the stylus [ms] & 40 & 70 & 90 & 140 & 200 & 250 \\
-    Drag on the stylus, median [N] & 0.22 & 0.53 & 0.52 & 0.70 & 1.25 & 1.5 (limit) \\
+    Robot lag behind the stylus [ms] & 40 & 70 & 90 & 140 & 200 & 250 & 300 & 390 & 550 \\
+    Tracking error, RMS [mm] & 5.0 & 5.9 & 5.4 & 6.0 & 9.6 & 15.1 & 16.3 & 21.7 & 34.8 \\
+    Drag on the stylus, median [N] & 0.22 & 0.53 & 0.52 & 0.70 & 1.25 & 1.5 & 1.5 & 1.5 & 1.5 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -261,25 +271,35 @@ robot, which is local and not delayed.
 
 \Cref{fig:delay-tracking} shows the lag growing with the delay during back-and-forth motion.
 
-The delay matters most when the stylus is left free. In a release test the clutch was latched,
-the stylus pushed 5--\SI{7}{\centi\metre} by hand and released (\cref{fig:release}). Without
-delay all nine releases were stable. Already with \SI{25}{\milli\second} in the robot-to-Touch
-direction the stylus oscillated, \SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the
-stylus force saturated; with \SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at
-\SI{2.3}{\hertz}, and with \SI{100}{\milli\second}, after a hand push on the robot,
-\SI{19}{\centi\metre} at \SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre},
-and at both 25 and \SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling the damping $D_h$ to 3 left one oscillation in
-nine releases, again followed by a reflex; halving the stiffness $K_h$ to
-\SI{50}{\newton\per\metre} made all 15 releases stable, but it also halves the force felt for the
-same position error. This is the trade-off between stability and transparency of
-\cref{ch:background} \citep{lawrence1993,hokayem2006}.
+A release test is the worst case, which does not happen in normal use: the clutch was latched,
+the stylus pushed 5--\SI{7}{\centi\metre} by hand and let go, so that nobody held it
+(\cref{fig:release}). In the first series, without added delay, all nine releases were stable.
+With \SI{25}{\milli\second} in the robot-to-Touch direction the stylus oscillated,
+\SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the stylus force saturated; with
+\SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at \SI{2.3}{\hertz}, and with
+\SI{100}{\milli\second}, after a hand push on the robot, \SI{19}{\centi\metre} at
+\SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre}, and at both 25 and
+\SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling the damping $D_h$
+to 3 left one oscillation in nine releases, again followed by a reflex; halving the stiffness
+$K_h$ to \SI{50}{\newton\per\metre} made all 15 releases at \SI{50}{\milli\second} stable.
+
+In a second series the stylus was released more sharply, at up to \SI{1.8}{\metre\per\second}. With
+$K_h = \SI{100}{\newton\per\metre}$ it then oscillated at about \SI{2}{\hertz} even without added
+delay (four releases out of four), since the system already has about \SI{40}{\milli\second} of its
+own; with \SI{50}{\newton\per\metre} it stayed stable at \SI{50}{\milli\second} and oscillated
+from \SI{75}{\milli\second}. So no delay limit can be given for the free stylus: the outcome
+depends on how it is released. \hypothesis{the hand holding the stylus adds mass and damping,
+which is why nothing oscillated in normal use.} A softer spring removes the oscillation but halves
+the force felt for the same position error; this is the trade-off between stability and
+transparency of \cref{ch:background} \citep{lawrence1993,hokayem2006}.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.92\linewidth]{delay_R6_oscillation_vs_delay.pdf}
-  \caption{Free stylus and robot, left-right position, \SI{6}{\second} around a release for each
-    delay from robot to Touch (the \SI{100}{\milli\second} case follows a hand push on the robot
-    instead of a release), and with \SI{50}{\milli\second} and $K_h = \SI{50}{\newton\per\metre}$.
-    Same scale in all panels.}
+  \caption{Release test, first series: free stylus and robot, left-right position,
+    \SI{6}{\second} around a release for each delay from robot to Touch (the
+    \SI{100}{\milli\second} case follows a hand push on the robot instead of a release), and with
+    \SI{50}{\milli\second} and $K_h = \SI{50}{\newton\per\metre}$. Same scale in all panels.
+    Sharper releases oscillated also without delay (see text).}
   \label{fig:release}
 \end{figure}

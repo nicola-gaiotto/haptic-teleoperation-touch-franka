@@ -61,7 +61,7 @@ Four extensions would address the limitations above. A controller running in C++
 tracking without the reflexes. It needs software that is not installed on the lab PC, and the
 advisor had asked to use \code{franky}, so it was left for future work. A wrist force/torque sensor, or at least the load of the held
 object in the robot model, would allow smaller contact forces. Orientation teleoperation would use
-the gimbal of the Touch. Finally, the coupling tolerates less than \SI{25}{\milli\second} of
-extra delay in the robot-to-Touch direction when the stylus is free (\cref{sec:eval-delay}); a passivity-based
-coupling, such as the wave variables reviewed by Hokayem and Spong \citep{hokayem2006}, would be
-the standard remedy.
+the gimbal of the Touch. Finally, with an added delay the coupling stayed stable in normal use up
+to \SI{500}{\milli\second} each way, but the free stylus can oscillate (\cref{sec:eval-delay}); a
+passivity-based coupling, such as wave variables or time-domain passivity \citep{hokayem2006},
+would be the standard remedy.
