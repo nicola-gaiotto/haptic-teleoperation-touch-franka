@@ -128,7 +128,7 @@ means that a slow subscriber cannot delay the motor commands.
       parameter updates};
     \draw[<->] (touch) -- node[above,font=\scriptsize]{USB} (ctl);
     \draw[<->] (ctl) -- node[above,font=\scriptsize,align=center]{shared\\state} (ros);
-    \node[lbl,below=0.35cm of ros.south west,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd};
+    \node[lbl,below=0.35cm of ros.south west,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd\\/touch/force\_rendered};
     \node[lbl,right=0.5cm of out.north east,anchor=north west] {subscribes\\/touch/enable\\/touch/mode\\/touch/target\\/touch/force};
   \end{tikzpicture}
   \caption{Structure of \code{touch\_raw\_driver}.}
@@ -221,7 +221,7 @@ driver applies \SI{85}{\percent} of the model and leaves the rest to the integra
 The script \code{friction\_identification.py} slowly ramps the command of one joint until it
 breaks away, three times per direction. The breakaway friction is 168 and 194 command units for
 joint~0 in the two directions, 172 for joint~1 and 187 for joint~2: as large as the gravity
-loads, which are about 285 and 240 units for joints 1 and 2. Half of it is compensated by the
+loads in the pose of the test, about 285 and 240 units for joints 1 and 2. Half of it is compensated by the
 term $f_i$ of \cref{eq:pid}.
 
 \subsection{Force rendering}\label{sec:force-mode}

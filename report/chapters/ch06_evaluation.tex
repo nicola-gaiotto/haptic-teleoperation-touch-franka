@@ -226,7 +226,11 @@ contacts with the bin.
 
 With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
 was the forward delay plus 40 to \SI{50}{\milli\second}, and the tracking error grew from 5 to
-\SI{35}{\milli\metre} RMS. The operator feels the delay as a drag on the stylus, which grows with
+\SI{35}{\milli\metre} RMS. In this study the lag is the time shift that best aligns the robot
+position with the target over the free-motion segments of a recording. Without added delay it
+gives \SI{40}{\milli\second}, against the \SI{60}{\milli\second} of \cref{sec:eval-tracking},
+which comes from another recording and from the velocity cross-correlation, so only the growth
+with the delay is compared here. The operator feels the delay as a drag on the stylus, which grows with
 the delay. With \SI{100}{\milli\second} in one direction only the median drag was
 \SI{0.60}{\newton} (robot to Touch) and \SI{0.77}{\newton} (Touch to robot), of the same order as
 with 50 or \SI{100}{\milli\second} each way. From \SI{200}{\milli\second} each way the drag stays

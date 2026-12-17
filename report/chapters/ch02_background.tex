@@ -23,6 +23,13 @@ The two classical architectures with two channels differ in what is sent back to
 Both were tried in this project (\cref{sec:force-feedback}); the final system uses
 position--position coupling on the master.
 
+A delay in the communication channel makes the trade-off sharper. With a position--position
+coupling the force on the master is computed from a slave position that arrives late, so the
+coupling can feed energy into the loop instead of dissipating it, and a stiffer coupling tolerates
+less delay. Passivity-based designs, such as the scattering and wave-variable formulations
+reviewed by Hokayem and Spong, keep the communication channel passive for any constant delay, at
+some cost in transparency \citep{hokayem2006}.
+
 \section{Impedance and admittance control}\label{sec:imp-adm}
 When a position-controlled robot touches a rigid object, a small position error is enough to
 produce a large force. Two families of controllers make the robot behave instead like a

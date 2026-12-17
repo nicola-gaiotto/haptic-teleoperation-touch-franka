@@ -13,13 +13,33 @@ done with the Touch alone.
 
 Special assignment (10 ECTS) at **Aalto University**, supervised by Prof. Shankar Deka.
 
+| Pick and place by teleoperation | Robot pushed by hand, the stylus follows |
+|---|---|
+| ![Pick and place of a cloth with the Touch](docs/media/demo_pick_and_place.gif) | ![The robot is pushed by hand and the free stylus follows it](docs/media/demo_hand_push.gif) |
+| Button 1 held: the robot follows the stylus. Button 2: the gripper closes, then opens. | Clutch latched with a double click: the coupling pulls the free stylus along with the robot. |
+
+<sub>Both clips at 2× speed.</sub>
+
+<!-- VIDEO: on github.com, edit this README and drag a full-length video onto this line.
+     GitHub uploads it and inserts a link that plays inline. -->
+
 > **Highlight.** On Ubuntu 24.04 the vendor's Linux library reads the device correctly
 > but always sends **zero current** to the motors. By capturing the USB traffic I located
 > the problem, decoded the device's USB protocol and wrote a **ROS 2 driver that commands
 > the motors directly over USB**, with its own kinematic model, gravity compensation and
 > safety layer. See [Deliverable 2](docs/02_deliverable2_motor_control.md).
 
-## Results (lab, 2026-12-07)
+## Hardware
+
+<p>
+  <img src="docs/media/setup_lab.jpg" alt="The FR3 with the Franka Hand and the Touch on the same table" width="38%">
+  <img src="docs/media/touch_labelled.jpg" alt="The Touch and the two stylus buttons" width="60%">
+</p>
+
+The FR3 with the Franka Hand and, on the same table, the Touch. Button 1 (the dark one) is
+the clutch, button 2 opens and closes the gripper.
+
+## Results (lab, December 2026)
 
 | | |
 |---|---|
@@ -28,14 +48,13 @@ Special assignment (10 ECTS) at **Aalto University**, supervised by Prof. Shanka
 | Contact with a bin / a rigid cube | steady at about 6 N / 9–12 N, no oscillation |
 | Force felt on the stylus | up to about 1.3 N (1.5 N commanded) |
 | Demo run | 255 s with tracking, clutch and pick and place, no robot fault |
+| Pick and place | a cloth from the table and a 0.5 kg bag |
+| Added delay, 0–500 ms each way | stable in normal use; robot lag = added delay + 40–50 ms ([details](docs/10_final_system.md#time-delay-2026-12-15-2026-12-17)) |
 
 ![Tracking of the stylus by the FR3](docs/media/final_A_tracking_timeseries.png)
 
 Details, configuration and the speed–smoothness trade-off:
 [docs/10_final_system.md](docs/10_final_system.md).
-
-<!-- VIDEO: on github.com, edit this README and drag the demo video onto this line.
-     GitHub uploads it and inserts a link that plays inline. -->
 
 ## Architecture
 
@@ -102,6 +121,7 @@ haptic-teleoperation-touch-franka/
 │   ├── analysis/             ← tracking reports and figures from rosbags
 │   ├── monitoring/           ← pose monitor used in Deliverable 1
 │   └── lab/                  ← start_session.sh: opens the five terminals on the lab PC
+├── report/                   ← project report and user manual (LaTeX; PDF built by GitHub Actions)
 ├── calibration/              ← calibration results of my device (JSON)
 ├── data/                     ← USB captures of the zero-current problem, kinematics log
 └── third_party/              ← patch for the Deliverable 1 driver (not copied)
@@ -148,8 +168,13 @@ ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: false}"   # h
 the same in `ros2/touch_raw_driver`. GitHub runs them on every push (workflow *Unit tests*).
 
 Keyboard teleoperation of the Touch: `ros2 launch touch_teleop teleop.launch.py`
-([details](docs/03_keyboard_teleoperation.md)). Development PC setup (Ubuntu 24.04, ROS 2
-Jazzy, OpenHaptics): [docs/00_setup.md](docs/00_setup.md).
+([details](docs/03_keyboard_teleoperation.md)). It opens RViz with a model of the Touch and a
+small control panel:
+
+![RViz model of the Touch and the control panel](docs/media/touch_gui.jpg)
+
+Development PC setup (Ubuntu 24.04, ROS 2 Jazzy, OpenHaptics):
+[docs/00_setup.md](docs/00_setup.md).
 
 ## ROS 2 interface
 
@@ -174,6 +199,7 @@ Jazzy, OpenHaptics): [docs/00_setup.md](docs/00_setup.md).
 
 | Document | Content |
 |---|---|
+| [Report](report/) | Project report and user manual (LaTeX source; the PDF is the artifact of the *Build report PDF* workflow) |
 | [Final system](docs/10_final_system.md) | How it works, final configuration, how to run it, results, limitations |
 | [Setup](docs/00_setup.md) | Development PC: Ubuntu 24.04, ROS 2 Jazzy, 3D Systems software, udev |
 | Steps [01](docs/01_deliverable1_pose_reading.md)–[09](docs/09_admittance_contact.md) | Development log (see the status table) |
