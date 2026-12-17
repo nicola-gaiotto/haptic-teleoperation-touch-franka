@@ -45,7 +45,7 @@ the clutch, button 2 opens and closes the gripper.
 |---|---|
 | Delay robot vs stylus | 60–70 ms on all three axes |
 | Tracking error in free motion | 5.2 mm RMS at up to 0.20 m/s (9.0 mm at up to 0.27 m/s) |
-| Contact with a bin / a rigid cube | steady at about 6 N / 9–12 N, no oscillation |
+| Contact with a bin / a rigid cube | steady at 10–13 N, no oscillation |
 | Force felt on the stylus | up to about 1.3 N (1.5 N commanded) |
 | Demo run | 255 s with tracking, clutch and pick and place, no robot fault |
 | Pick and place | a cloth from the table and a 0.5 kg bag |
@@ -200,7 +200,7 @@ Development PC setup (Ubuntu 24.04, ROS 2 Jazzy, OpenHaptics):
 | Document | Content |
 |---|---|
 | [Report](report/) | Project report and user manual (LaTeX source; the PDF is the artifact of the *Build report PDF* workflow) |
-| [Final system](docs/10_final_system.md) | How it works, final configuration, how to run it, results, limitations |
+| [Final system](docs/10_final_system.md) | How it works, final configuration, how to run it, results, future work |
 | [Setup](docs/00_setup.md) | Development PC: Ubuntu 24.04, ROS 2 Jazzy, 3D Systems software, udev |
 | Steps [01](docs/01_deliverable1_pose_reading.md)–[09](docs/09_admittance_contact.md) | Development log (see the status table) |
 | [USB protocol](docs/usb_protocol.md) | Reports, endpoints, encoders, motor commands, buttons |

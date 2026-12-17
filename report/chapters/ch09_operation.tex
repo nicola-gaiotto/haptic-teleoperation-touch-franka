@@ -122,7 +122,7 @@ enabling the robot. Once the robot is enabled, the stylus buttons work as follow
 
 In contact the steady force stays below about \SI{13}{\newton} (\SI{17}{\newton} while an
 object is held), however far the stylus is pushed, and the stylus pushes back on the hand. Short
-peaks at impact can be higher, up to \SI{16}{\newton} on the bin. The topic \topic{/franka/status} gives the state of the robot node (\code{disabled},
+peaks at impact can be higher, up to \SI{18}{\newton} on the bin. The topic \topic{/franka/status} gives the state of the robot node (\code{disabled},
 \code{enabled} or \code{ERROR:} followed by the message of the robot), and
 \topic{/touch\_to\_franka/status} the state of the clutch.
 
@@ -142,8 +142,8 @@ Stop terminals 4 and 3 with Ctrl+C. Hold the stylus, switch the Touch motors off
 which sends zero current before exiting. Finally, in Desk, lock the joints and deactivate FCI.
 
 \section{Recording and analysing a session}\label{sec:recording}
-Every result in Part~\ref{part:report} comes from a recording made with \code{ros2 bag record} in
-a sixth terminal while the system runs. The recording is a folder created in the current
+The results on the robot in Part~\ref{part:report} come from recordings made with
+\code{ros2 bag record} in a sixth terminal while the system runs. The recording is a folder created in the current
 directory; its name, here \code{run}, is followed by the time of day.
 
 \begin{lstlisting}[title={Terminal 6: recording (Ctrl+C to stop)}]

@@ -10,7 +10,7 @@ Usage (touch_raw_driver must NOT be running, it holds the USB device):
 
 Procedure:
   1. Leave the stylus in the inkwell and do not touch it for the first 5 s (baseline).
-  2. Then press and release button 1 (the one nearer the tip) 3 times, slowly.
+  2. Then press and release button 1 (the dark one, nearer the gimbal) 3 times, slowly.
   3. Wait 3 s, then press and release button 2 three times.
 The printed lines show which byte/bit follows each button. All reports are saved to --out.
 """

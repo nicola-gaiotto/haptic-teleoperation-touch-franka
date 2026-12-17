@@ -206,8 +206,9 @@ grid of joint angles included poses the arm cannot reach. Seven valid poses gave
   \label{eq:gravity}
 \end{equation}
 in command units, with an RMS residual of 50 for motor~2 and 102 for motor~1
-(\cref{fig:gravity}). The residual of motor~1 is of the same order as the joint friction, so the
-driver applies \SI{85}{\percent} of the model and leaves the rest to the integral term.
+(\cref{fig:gravity}). Over the workspace the model asks motor~2 for up to about 480 units, close to
+what the motors can sustain continuously, so the driver applies only \SI{85}{\percent} of it
+(parameter \code{gravity\_gain}); in \code{position} mode the integral term supplies the rest.
 
 \begin{figure}[htbp]
   \centering

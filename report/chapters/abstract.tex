@@ -18,9 +18,9 @@ velocity commands. The stylus moves the robot while a stylus button is held, and
 opens and closes the gripper. Contacts are handled by a second-order admittance driven by the
 external force that the FR3 estimates from its joint torque sensors, and the force on the stylus
 is a spring and a damper on the error between robot and stylus. In the final system the robot
-follows the stylus 60--\SI{70}{\milli\second} behind, with an RMS error of \SI{5.2}{\milli\metre}
-at up to \SI{0.2}{\metre\per\second}; contacts with a bin and a rigid cube stay steady at 6 to
-\SI{12}{\newton} with up to about \SI{1.3}{\newton} on the stylus; the stylus follows the robot when the
+follows the stylus 60 to \SI{70}{\milli\second} behind, with an RMS error of \SI{5.2}{\milli\metre}
+when the stylus moves at up to \SI{0.2}{\metre\per\second}; contacts with a bin and a rigid cube
+stay steady at 10 to \SI{13}{\newton} with up to about \SI{1.3}{\newton} on the stylus; the stylus follows the robot when the
 robot is pushed by hand; and pick-and-place tasks, including a cloth and a \SI{0.5}{\kilo\gram}
 bag, were carried out by teleoperation. With up to \SI{500}{\milli\second} of delay added in each
 direction the system stayed stable in normal use, with the robot lag growing by the added delay.

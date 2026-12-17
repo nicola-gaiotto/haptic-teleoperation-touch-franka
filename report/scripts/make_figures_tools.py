@@ -27,6 +27,33 @@ DELAY_TOPICS = ft.TOPICS
 mf.plt.rcParams.update({'savefig.dpi': 200, 'axes.axisbelow': True})
 dfig.BLUE = mf.BLUE
 dfig.STYLUS, dfig.ROBOT = mf.BLUE, mf.ORANGE
+# Sizes for printing at the text width (6.3 in), so that the fonts keep their size in points.
+dfig.FIGSIZE.update({'R1': (6.3, 2.5), 'R2': (6.3, 4.1), 'R6': (5.8, 6.8)})
+dfig.FS_TITLE, dfig.FS_TEXT = 8, 6.5
+R1_TITLES = ('Robot lag [ms]', 'Tracking error, RMS [mm]', 'Drag on the stylus [N]')
+_save = ft.save
+
+
+def save(fig, out, name):
+    """ft.save with shorter labels for the three narrow panels of R1."""
+    if name == 'delay_R1_effect':
+        for ax, title in zip(fig.axes, R1_TITLES):
+            ax.set_title(title, loc='left', fontsize=7.5)
+            ax.set_xlabel('delay each way [ms]', fontsize=7)
+            ax.tick_params(labelsize=6)
+            for t in ax.texts:
+                t.set_fontsize(5.5)
+        drag = fig.axes[2]
+        drag.set_ylim(0, 1.9)
+        for t in drag.texts:
+            if t.get_text() == '1.50':
+                t.set_text('1.5')
+            elif t.get_text().startswith('Touch force limit'):
+                t.set_position((-0.4, 1.7))
+    _save(fig, out, name)
+
+
+ft.save = save
 
 
 def run(module, args):

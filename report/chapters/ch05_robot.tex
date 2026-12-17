@@ -109,7 +109,7 @@ latches the clutch until the next press (\cref{fig:clutch}).
 In the first version \code{franka\_teleop} tracked the target with a proportional velocity loop,
 $v = k_p (p^\ast - p_f)$, limited in speed. In the first Touch $\rightarrow$ FR3 test, with $k_p = \SI{3}{\per\second}$ and a speed limit of 2 or
 \SI{5}{\centi\metre\per\second}, the target followed the stylus with a constant offset (standard
-deviation below \SI{0.12}{\milli\metre}), but the robot lagged 1.1 to \SI{1.5}{\second} behind it
+deviation at most \SI{0.12}{\milli\metre}), but the robot lagged 1.1 to \SI{1.5}{\second} behind it
 with the lower limit and \SI{0.33}{\second}, the time constant $1/k_p$, with the higher one. The
 advisor and the supervisor judged this too slow for the intended use.
 
@@ -213,7 +213,7 @@ operator's hand, and the robot has to limit the force itself. \Cref{tab:approach
     \code{franky} impedance motion, retargeted at \SI{50}{\hertz} & torque-discontinuity reflex after \SI{1.8}{\second} of free motion (\code{imp1}) & dropped \\
     Internal Cartesian impedance of \code{libfranka} & no visible effect: about \SI{12000}{\newton\per\metre} measured with \SI{200}{\newton\per\metre} set (\code{imp6}) & dropped \\
     First-order admittance & steady \SI{10}{\newton} (\code{adm1}); reflex when a force spike changed the velocity at once (\code{adm2}) & replaced \\
-    Second-order admittance & steady 6--\SI{13}{\newton}, no reflex (\code{adm6}, \code{speed2}, \code{cube1}) & kept \\
+    Second-order admittance & steady 10--\SI{13}{\newton}, no reflex (\code{adm6}, \code{speed2}, \code{cube1}) & kept \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -235,8 +235,8 @@ the lab:
         band, about \SI{13}{\newton}, however far the stylus is pushed.
   \item \emph{Variable damping.} $D$ is \SI{50}{\newton\second\per\metre} ($D_0$) in free motion
         and rises to \SI{2000}{\newton\second\per\metre} as the contact force exceeds the dead
-        band by \SI{3}{\newton}. With 300 the robot bounced on the rigid cube up to
-        \SI{31}{\newton}.
+        band by \SI{3}{\newton}. With 300 the robot bounced on the rigid cube, with force
+        peaks of about \SI{30}{\newton}.
   \item \emph{Force estimate.} $f_{\mathrm{env}}$ is the negative of the robot's estimate minus
         its value at enable. In free motion the estimate grows with the velocity, by about 75,
         35 and \SI{50}{\newton\second\per\metre} along $x$, $y$ and $z$ (recording \code{adm4d}),

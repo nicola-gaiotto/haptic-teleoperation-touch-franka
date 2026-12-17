@@ -3,29 +3,46 @@
 All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-17 - Time-delay study, lab start script, report
 ### Added
+- report/: project report and user manual in LaTeX (Part I report, Part II user manual,
+  appendices with the parameters, the work log and the USB protocol). The GitHub Actions
+  workflow *Build report PDF* compiles it at every push that changes report/ (artifact
+  `report-pdf`).
+- README: demo clips (pick and place of a cloth, robot pushed by hand with the stylus
+  following), photos of the setup and of the Touch with its buttons, screenshot of RViz and the
+  control panel. Faces and passers-by are pixelated.
+- touch_to_franka: injected time delays for the delay study (professor, 2026-12-14):
+  `delay_forward` (target to the robot) and `delay_backward` (robot position used by the
+  position-position coupling), in seconds, default 0, live with `ros2 param set`. The undelayed
+  target is published on `/touch_to_franka/target_local`; the clutch release is never delayed.
+- docs/10, "Time delay": delay study up to 500 ms each way (labs 2026-12-15 and 2026-12-17).
+  In normal use, stylus held, no oscillation at any delay; robot lag = forward delay + 40–50 ms;
+  tracking error 5 → 35 mm RMS; contact peaks with the bin 9–16 N at every delay. Figures R1
+  (lag, error and drag against the delay), R2 (tracking at 0, 100, 250 and 500 ms) and R6
+  (free stylus after a release) from `tools/analysis/delay_figures.py`.
 - tools/lab/start_session.sh: opens the five lab terminals with the right environment
   (asks before the robot moves; never enables the robot).
 - GitHub Actions workflow *Unit tests*: runs the pytest suites of franka_teleop and
   touch_raw_driver on Python 3.10 and 3.12 at every push.
-- docs/10, "Time delay": tracking at four delays and oscillation against the delay figures.
-- touch_to_franka: injected time delays for the delay study (professor, 2026-12-14):
-  `delay_forward` (target to the robot) and `delay_backward` (robot position used by the
-  position-position coupling), in seconds, default 0, live with `ros2 param set`. The undelayed
-  target is published on `/touch_to_franka/target_local`. Lab 2026-12-15: delay study
-  (docs/10, section "Time delay"); figures and numbers from `tools/analysis/delay_figures.py`.
 ### Changed
-- Delay study extended to 250, 350 and 500 ms each way (lab 2026-12-17, normal use, no
-  oscillation): docs/10 table and figures R1/R2 (R2 now at 0, 100, 250 and 500 ms); release
-  test described as a worst case (free stylus can oscillate with 100 N/m even without added
-  delay when released sharply).
-- tools/analysis/delay_figures.py: new figure delay_R6_oscillation_vs_delay (free stylus at 0/25/50/100 ms robot to Touch, and
-  50 ms with a 50 N/m spring); delay_R2_tracking_example now shows 0, 50, 100 and 200 ms.
+- docs/10: release test (free stylus, clutch latched) described as the trade-off between
+  stability and transparency of the coupling: the delay the free stylus tolerates depends on
+  the stiffness and on how sharply it is released (50 N/m stable at 50 ms). "Limitations and
+  future work" became "Future work"; reflex recovery moved to "Running it".
+- docs/10: contact numbers recomputed with the force estimate minus its value at enable, as in
+  the report: bin (speed2_1632, 3 contacts) steady 10–11 N, peak 18 N; cube (cube1_1205)
+  10–13 N; recording name tforce2_1152 (was written tforce2_1150).
 - touch_teleop: the light blue workspace box is no longer drawn in RViz by default (new
   parameter `show_workspace`, default false). The keyboard target limit itself is unchanged.
 - docs/10 and README: Touch force 1.5 N commanded, about 1.3 N measured with the kitchen scale
   (2026-12-15).
+### Fixed
+- Stylus buttons: comments and docs said that button 1 is the one near the tip. Button 1, the
+  clutch, is the dark button nearer the gimbal; button 2 (gripper) is the light grey one
+  (driver, touch_to_franka, docs/08, docs/10, docs/usb_protocol.md, tools/usb/button_sniffer.py).
+  No change in behaviour.
+- docs/calibration.md: `gravity_gain` is 0.85 (was written ≈ 0.7).
 
 ## [1.0.2] - 2026-12-14 - Dead band while holding an object
 ### Added

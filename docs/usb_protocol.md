@@ -55,7 +55,8 @@ offset  size     field
 - A further value equal to 1 was seen in the inkwell *(inferred: inkwell switch or
   status flag)*.
 - Stylus buttons (measured 2026-11-30 with `tools/usb/button_sniffer.py`): bit 0 of byte 23
-  = button 1 (near the tip), bit 0 of byte 25 = button 2; 1 while pressed.
+  = button 1 (the dark one, nearer the gimbal), bit 0 of byte 25 = button 2 (light grey,
+  nearer the tip); 1 while pressed.
 
 ### Relation with the OpenHaptics encoders
 
