@@ -8,9 +8,10 @@ Usage: delay_figures.py <dir> <out_dir>
 <dir> holds the bag folders of the study:
   dly_FFF_BBB  injected forward/backward delay in ms (touch_to_franka delay_forward /
                delay_backward); free motion with button 1 held, bin contacts, pushes;
-  rel_000b, rel_050, rel_050_k50   release test (clutch latched, stylus pushed and let go).
-Figures: delay_R1_effect, delay_R2_tracking_example, delay_R4_oscillation,
-delay_R5_release_test (.png and .pdf). A table of the numbers is printed.
+  rel_000b, rel_025, rel_050, rel_050_k50   release test (clutch latched, stylus pushed and let go).
+Figures: delay_R0_scheme, delay_R1_effect, delay_R2_tracking_example, delay_R4_oscillation,
+delay_R5_release_test, delay_R6_oscillation_vs_delay (.png and .pdf). Tables of the numbers
+are printed.
 """
 import argparse
 import glob
@@ -98,9 +99,10 @@ def main():
     a2.text(-0.4, 1.53, 'Touch force limit (commanded)', fontsize=8, color=GREY)
     ft.save(fig, a.out, 'delay_R1_effect')
 
-    # R2: back-and-forth motion, 0 vs 200 ms each way
-    fig, axs = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
-    for ax, n in zip(axs, ('dly_000_000', 'dly_200_200')):
+    # R2: back-and-forth motion, 0 / 50 / 100 / 200 ms each way
+    fig, axs = plt.subplots(2, 2, figsize=(9, 6))
+    axs = axs.ravel()
+    for ax, n in zip(axs, ('dly_000_000', 'dly_050_050', 'dly_100_100', 'dly_200_200')):
         d = bag(n); tl = d['/touch_to_franka/target_local']; t = tl[:, 0]
         held = np.interp(t, d['/touch/buttons'][:, 0], d['/touch/buttons'][:, 1]) > 0.5
         best = None
@@ -115,7 +117,9 @@ def main():
         ax.plot(ts, xs, color=ORANGE, label='stylus (target)'); ax.plot(tr, xr, color=BLUE, label='robot')
         ax.set_title(f"{int(n.split('_')[1])} ms each way (robot lag {res[n]['delay']:.0f} ms)", loc='left', fontsize=11)
         ax.set_xlabel('time [s]')
-    axs[0].set_ylabel('left-right position [cm]'); axs[0].legend(frameon=False, fontsize=9)
+    for ax in axs[::2]:
+        ax.set_ylabel('left-right position [cm]')
+    axs[0].legend(frameon=False, fontsize=9)
     ft.save(fig, a.out, 'delay_R2_tracking_example')
 
     # R4: free stylus oscillation, 100 ms robot -> Touch (pushes part of dly_000_100)
@@ -140,6 +144,71 @@ def main():
                     arrowprops=dict(arrowstyle='->', color='#555555'), color='#555555')
     axs[0].legend(frameon=False, fontsize=9, loc='lower left', ncol=2); axs[-1].set_xlabel('time [s]')
     ft.save(fig, a.out, 'delay_R5_release_test')
+
+    # R6: oscillation of the free stylus against the robot -> Touch delay
+    cases = [('rel_000b', 'no delay', 17.5),
+             ('rel_025', '25 ms robot \u2192 Touch', 15.5),
+             ('rel_050', '50 ms robot \u2192 Touch', 23.0),
+             ('dly_000_100', '100 ms robot \u2192 Touch (after a hand push on the robot)', 49.0),
+             ('rel_050_k50', '50 ms robot \u2192 Touch, spring 50 N/m instead of 100', 21.0)]
+    fig, axs = plt.subplots(len(cases), 1, figsize=(8, 9.5), sharex=True, sharey=True)
+    print('release window          stylus p-p [cm]  freq [Hz]')
+    for ax, (n, title, t0) in zip(axs, cases):
+        (ts, xs), (tr, xr) = window(bag(n), t0, t0 + 6.0)
+        ax.plot(ts, xs, color=ORANGE, label='stylus'); ax.plot(tr, xr, color=BLUE, label='robot')
+        pp, f = oscillation(ts, xs)
+        print(f'{n:22s} {pp:10.1f} {f:12.1f}')
+        txt = 'stable' if pp < 4 else f'oscillates: {pp:.0f} cm peak to peak, {f:.1f} Hz'
+        ax.set_title(f'{title}: {txt}', loc='left', fontsize=10); ax.set_ylabel('left-right [cm]')
+        ax.set_ylim(-14, 14)
+    axs[0].legend(frameon=False, fontsize=9, loc='lower right', ncol=2)
+    axs[-1].set_xlabel('time [s]')
+    ft.save(fig, a.out, 'delay_R6_oscillation_vs_delay')
+
+    # R0: where the two delays are injected
+    scheme(a.out)
+
+
+def oscillation(t, x):
+    """Peak-to-peak [cm] and main frequency [Hz] of the 1.5-4 Hz part of x(t)."""
+    g = np.arange(t[0], t[-1], 0.01)
+    y = np.interp(g, t, x); Y = np.fft.rfft(y - y.mean()); f = np.fft.rfftfreq(len(y), 0.01)
+    Y[(f < 1.5) | (f > 4.0)] = 0
+    yb = np.fft.irfft(Y, len(y))
+    n = 8192                                   # zero padding: finer frequency grid
+    Z = np.abs(np.fft.rfft(yb * np.hanning(len(yb)), n)); fz = np.fft.rfftfreq(n, 0.01)
+    return float(np.ptp(yb)), float(fz[np.argmax(Z)])
+
+
+def scheme(out):
+    """Block diagram: Touch -> forward delay -> robot; robot position -> backward delay -> force."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(9, 3.4)); ax.set_xlim(0, 10); ax.set_ylim(-0.15, 4); ax.axis('off')
+
+    def box(x, y, w, h, text, fc='#F2F2F2', ec='#555555', ls='-'):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0.05', fc=fc, ec=ec, lw=1.2, ls=ls))
+        ax.text(x + w / 2, y + h / 2, text, ha='center', va='center', fontsize=10)
+
+    def arrow(p, q, text=None, dy=0.15):
+        ax.add_patch(FancyArrowPatch(p, q, arrowstyle='-|>', mutation_scale=14, lw=1.3, color='#333333'))
+        if text:
+            ax.text((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + dy, text, ha='center', va='bottom', fontsize=8.5,
+                    color='#333333')
+
+    box(0.2, 1.3, 1.6, 1.4, 'Touch\n(operator)')
+    box(8.2, 1.3, 1.6, 1.4, 'FR3 robot\n(admittance,\nlocal contact)')
+    box(4.0, 2.6, 2.0, 0.8, 'forward delay\ndelay_forward', fc='#FBE3B5', ec=ORANGE, ls='--')
+    box(4.0, 0.6, 2.0, 0.8, 'backward delay\ndelay_backward', fc='#CFE3F2', ec=BLUE, ls='--')
+    box(0.2, 0.05, 1.6, 0.75, 'F = K e + D de/dt\ne = robot - stylus', fc='white')
+    arrow((1.8, 2.4), (4.0, 3.0), 'stylus position (target)')
+    arrow((6.0, 3.0), (8.2, 2.4), 'delayed target')
+    arrow((8.2, 1.6), (6.0, 1.0), 'robot position')
+    arrow((4.0, 0.8), (1.85, 0.45), 'delayed robot position', dy=0.12)
+    arrow((1.0, 0.85), (1.0, 1.25))
+    ax.text(1.1, 1.0, 'force', fontsize=8.5, color='#333333', va='center')
+    ax.text(6.0, 0.15, 'Only the coupling between the two devices is delayed; the robot contact control and '
+            'the clutch release are not.', ha='center', fontsize=8.5, color=GREY)
+    ft.save(fig, out, 'delay_R0_scheme')
 
 
 if __name__ == '__main__':
