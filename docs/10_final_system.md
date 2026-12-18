@@ -212,7 +212,7 @@ after a successful grasp and returns to 5 N when the gripper opens. The cost whi
 contact bound about 17 N instead of 13 N. Objects heavier than about 0.7 kg need a higher
 value (weight in N plus about 3 N).
 
-## Time delay (2026-12-15, 2026-12-17)
+## Time delay (2026-12-15 to 2026-12-18)
 
 Requested by the professor (2026-12-14): delays injected in both directions with
 `touch_to_franka` `delay_forward` (target to the robot) and `delay_backward` (robot position
@@ -241,6 +241,20 @@ Same delay each way (free motion, 20–40 s per recording):
   is handled by the admittance on the robot, which is local and not delayed.
 - No oscillation of the stylus or of the robot in normal use at any delay, up to 500 ms each
   way (1 s round trip).
+
+Delay in one direction only (2026-12-15 and 2026-12-18, same protocol):
+
+| Injected forward / backward [ms] | 100 / 0 | 0 / 100 | 250 / 0 | 0 / 250 | 500 / 0 | 0 / 500 |
+|---|---|---|---|---|---|---|
+| Robot lag behind the stylus [ms] | 140 | 40 | 290 | 40 | 540 | 50 |
+| Tracking error, RMS [mm] | 11.2 | 3.0 | 17.3 | 2.8 | 31.1 | 4.0 |
+| Drag felt on the stylus, median [N] | 0.77 | 0.60 | 1.30 | 1.10 | 1.5 (limit) | 1.5 (limit) |
+
+- The forward delay (Touch to robot) sets the robot lag and the tracking error; with the
+  delay only backward (robot to Touch) the robot follows the stylus as without delay.
+- The drag on the stylus grows with either delay, because the stylus force uses the
+  difference between the stylus and the (delayed) robot position.
+- Contact peaks with the bin were 13–17 N and nothing oscillated in any of these recordings.
 
 ![Effect of the delay](media/delay_R1_effect.png)
 
