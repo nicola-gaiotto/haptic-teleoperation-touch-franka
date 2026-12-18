@@ -5,6 +5,8 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- docs/10, "Time delay": video clip (GIF and MP4) of the teleoperation with 250 ms each way and figure
+  delay_R3_video (video frames with the stylus and robot positions; tools/analysis/delay_video_figure.py).
 - docs/10, "Time delay": delay in one direction only at 100, 250 and 500 ms (lab 2026-12-18).
 ### Added
 - tools/lab/start_session.sh: opens the five lab terminals with the right environment

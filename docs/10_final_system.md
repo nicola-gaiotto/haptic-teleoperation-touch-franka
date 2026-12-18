@@ -244,6 +244,14 @@ Delay in one direction only (2026-12-15 and 2026-12-18, same protocol):
 
 ![Tracking at four delays](media/delay_R2_tracking_example.png)
 
+Video of the same session (2026-12-18, recording `video_dly250`): first without added
+delay, then with 250 ms each way; the robot follows the hand about 0.3 s later
+([MP4](media/delay_demo_250ms.mp4)).
+
+![Teleoperation with 250 ms delay each way](media/delay_demo_250ms.gif)
+
+![Video frames and positions](media/delay_R3_video.png)
+
 Release test, a worst case that does not happen in normal use: clutch latched, the stylus
 pushed 5–7 cm by hand and let go, so nobody holds it (2026-12-15):
 
@@ -276,7 +284,8 @@ oscillation appears between 0 and 25 ms; with more delay it grows and slows down
 
 ![Oscillation against the delay](media/delay_R6_oscillation_vs_delay.png)
 
-Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`.
+Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`;
+video figure: `tools/analysis/delay_video_figure.py <video.mp4> <video_dly250 bag> <out_dir>`.
 
 ## Limitations and future work
 
