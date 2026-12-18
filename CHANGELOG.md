@@ -5,6 +5,8 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 
 ## [Unreleased]
 ### Added
+- docs/10, "Time delay": delay in one direction only at 100, 250 and 500 ms (lab 2026-12-18).
+### Added
 - tools/lab/start_session.sh: opens the five lab terminals with the right environment
   (asks before the robot moves; never enables the robot).
 - GitHub Actions workflow *Unit tests*: runs the pytest suites of franka_teleop and
