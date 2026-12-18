@@ -33,7 +33,7 @@ touch_to_franka:
     pp_rate_filter_tau: 0.02        # [s] low-pass of d(error)/dt (0.05 s was too slow against the ~5 Hz stylus tremble)
     target_filter_tau: 0.0          # [s] low-pass of the stylus target (0 = off; adds ~tau of lag)
     buttons_enabled: false          # stylus buttons: hold clutch_button to move, press gripper_button to close/open
-    clutch_button: 0                # 0 = button 1 (near the tip), 1 = button 2
+    clutch_button: 0                # 0 = button 1 (dark, nearer the gimbal), 1 = button 2 (light grey)
     gripper_button: 1
     clutch_double_click: 0.3        # [s] double click on the clutch button = clutch stays engaged until the next press (0 = off)
     gripper_topic: "/franka/gripper"

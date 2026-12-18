@@ -1,0 +1,40 @@
+\chapter{Safety}\label{ch:safety}
+
+The direct USB driver bypasses the protections of OpenHaptics, and the robot node commands a
+collaborative but strong robot; both therefore implement their own safety layer
+(\cref{tab:safety}). In the lab the FR3 was operated in Execution mode with FCI active, with the
+operator holding the external enabling/stop device and the area around the robot clear.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Safety measures implemented.}
+  \label{tab:safety}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Measure & Behaviour \\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Touch (\code{touch\_raw\_driver})}} \\
+    Disabled at start & zero current until enabled; target set to the current position at enable \\
+    Saturation & motor command limited to \code{max\_delta} (hard limit 1000 in the code, 600 until 2026-11-24) \\
+    Thermal protection & if the RMS command over a time window exceeds \code{rms\_limit}, the motor is capped at \SI{90}{\percent} of it until the RMS falls below \SI{85}{\percent} \\
+    Stale data, USB error & zero current, node disabled \\
+    Force mode & norm limit, \SI{20}{\newton\per\second} rate limit, \SI{0.1}{\second} timeout \\
+    Emergency stop & Ctrl+C sends zero current; unplugging the power supply stops the motors \\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Robot (\code{franka\_teleop}, \code{touch\_to\_franka})}} \\
+    Disabled at start & motion only after \topic{/franka/enable} \\
+    Speed and acceleration & \code{max\_speed}, \code{max\_accel} ramp, \code{franky} dynamics factor \\
+    Workspace & optional box around the pose at enable time, optional absolute floor \\
+    Contact & contact force limit with back-off and hysteresis; admittance with bounded target offset \\
+    Timeouts & command timeout \SI{0.55}{\second}; stale Touch pose ($>\SI{0.1}{\second}$) releases the clutch \\
+    Dead man & clutch on stylus button 1, held to move; soft stop on release \\
+    Errors & any robot error disables the node; recovery only on request (\topic{/franka/recover}) \\
+    Collision thresholds & \SI{20}{\newton\metre}, \SI{30}{\newton} (\code{franky} defaults) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Operational rules learned in the lab: start every session from the home pose; release the clutch
+before enabling the robot; release the clutch before letting go of the stylus; if no force is felt
+on the stylus, check the power supply of the Touch first (2026-12-01 the motors were unpowered
+although the driver commanded up to \SI{1}{\newton}).

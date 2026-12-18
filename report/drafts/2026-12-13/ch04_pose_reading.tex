@@ -1,0 +1,59 @@
+\chapter{Reading the device pose}\label{ch:pose}
+
+The first deliverable asked for the stylus pose to appear in ROS~2 while the stylus is moved by
+hand. It was met with an existing driver, after fixing a bug in it.
+
+\section{Third-party driver}
+The ROS~2 driver \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2}, tested at commit
+\code{7a13541}, reads the device through the OpenHaptics HD API and publishes the pose on
+\topic{/phantom/pose}. It is a port of a ROS~1 driver \citep{bharatm11}, itself derived from the
+older \code{phantom\_omni} package. The driver is not copied into the project repository; the
+repository contains only my patch and the instructions to apply it.
+
+\section{Publishing-rate bug}
+With the driver running, \code{ros2 topic hz /phantom/pose} reported about \SI{18000}{\hertz}
+instead of the configured \SI{1000}{\hertz}. The publishing timer was created in \code{omni\_common/src/omni\_state.cpp} as
+\begin{lstlisting}[language=C++]
+pub_timer = node_->create_wall_timer(std::chrono::seconds(1/publish_rate),
+                                     std::bind(&PhantomROS::publish_omni_state, this));
+\end{lstlisting}
+where \code{1/publish\_rate} is an integer division and equals zero, so the timer fired as
+fast as the executor could run it. Writing the period in microseconds,
+\code{std::chrono::microseconds(1000000 / publish\_rate)}, gave the intended rate of about
+\SI{1000}{\hertz}.
+
+\placeholder{Screenshot of \code{ros2 topic hz /phantom/pose} before (about 18\,000\,Hz) and after
+the fix (about 1000\,Hz), side by side.}
+
+\section{Verification}
+The properties of the published pose were checked by moving the stylus along each direction and
+placing it in the inkwell, the stylus holder on the base (\cref{tab:d1}). Reading the driver code
+showed how the frame is built: the OpenHaptics axes are converted as $x = x_{\mathrm{HD}}$,
+$y = -z_{\mathrm{HD}}$, $z = y_{\mathrm{HD}}$, which gives the frame described in
+\cref{sec:frames}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Properties of \topic{/phantom/pose} verified on the device.}
+  \label{tab:d1}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Property & Result \\
+    \midrule
+    Units & metres \\
+    Axes, from the operator & $x$ right, $y$ forward, $z$ up \\
+    Origin & near the centre of the workspace \\
+    Stylus in the inkwell & $(0.000,\ 0.0881,\ -0.0655)$\,m \\
+    Publishing rate & about \SI{1000}{\hertz} after the fix \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Limitations of the driver}
+Reading the code also showed four problems that did not affect the deliverable but made the
+driver unsuitable as a base for the rest of the project. The published orientation is not
+consistent with the axis change applied to the position. The \code{/phantom/state} message
+reports the position in millimetres although its definition says metres. The \code{frame\_id} is
+\code{"/world"}, with a leading slash that \code{tf2} in ROS~2 rejects. If the haptic loop stops
+on an error, the node keeps republishing the last value with new time stamps. The fifth problem,
+found in the next step, was decisive: on this computer the driver could not produce any force.

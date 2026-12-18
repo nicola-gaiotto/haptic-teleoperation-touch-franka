@@ -1,0 +1,59 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{Context and objectives}
+In bilateral teleoperation an operator moves a \emph{master} device and a remote \emph{slave}
+robot reproduces the motion, while the forces at the slave are displayed back to the operator.
+This project builds such a system with a 3D Systems Touch as master and a Franka Research~3
+(FR3) arm with the Franka Hand as slave, using ROS~2 as the communication layer. The final goal
+is a teleoperated pick-and-place task in which the operator feels the contacts of the robot.
+
+The work is a \num{10}~ECTS special assignment at Aalto University, supervised by
+Prof.\ Shankar Deka with Kiran as tutor. It proceeded through deliverables agreed at regular
+meetings (\cref{tab:deliverables}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Deliverables agreed with the supervisor and the tutor, in chronological order.}
+  \label{tab:deliverables}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Step & Goal & Chapter \\
+    \midrule
+    1 & Read the pose of the Touch in ROS 2 & \ref{ch:touch-driver} \\
+    2 & Command the Touch from ROS 2 (feedback channel) & \ref{ch:touch-driver}, \ref{ch:touch-calib} \\
+    3 & Continuous keyboard teleoperation of the Touch, with a GUI & \ref{ch:keyboard} \\
+    4 & Keyboard teleoperation of the FR3 with \code{franky} & \ref{ch:keyboard} \\
+    5 & Touch $\rightarrow$ FR3 position teleoperation & \ref{ch:position} \\
+    6 & Force feedback FR3 $\rightarrow$ Touch & \ref{ch:ff} \\
+    7 & Lower lag, position--position coupling, stronger Touch force (feedback of 2026-11-24) & \ref{ch:latency}, \ref{ch:ff} \\
+    8 & Stylus buttons, gripper, pick and place & \ref{ch:pick} \\
+    9 & Stable contact with rigid objects (impedance / admittance) & \ref{ch:contact} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Contributions}
+\begin{itemize}
+  \item Diagnosis of the zero-current problem of the vendor library on Linux and a decoded
+        description of the USB protocol of the Touch, including the stylus buttons
+        (\cref{ch:touch-driver}).
+  \item \code{touch\_raw\_driver}: a ROS 2 driver that reads and commands the Touch directly over
+        USB, with position, gravity-compensated ``float'' and force modes
+        (\cref{ch:touch-driver,ch:touch-calib}).
+  \item Calibration of the device: exact kinematic model, gravity model, joint friction, and a
+        command-to-newton force gain measured with a kitchen scale (\cref{ch:touch-calib}).
+  \item \code{franka\_teleop}: a ROS 2 bridge to the FR3 through \code{franky}, with a safety layer,
+        contact force limit, and a second-order admittance for contact (\cref{ch:position,ch:contact}).
+  \item \code{touch\_to\_franka}: the master--slave coupling, with clutch, virtual walls, force
+        feedback and position--position coupling (\cref{ch:position,ch:ff}).
+  \item Experimental characterisation on the real robot: tracking and lag, contact forces,
+        clutch release behaviour and a pick-and-place task (\cref{ch:latency,ch:contact,ch:pick}).
+\end{itemize}
+
+\section{How to read this report}
+Results are reported only when they were measured on the hardware; the recording (ROS~2 bag)
+behind each number is named in the text and listed in \cref{app:experiments}. Statements that a
+measurement does not support are marked as \hypothesis{\ldots}. Chapters
+\ref{ch:touch-driver}--\ref{ch:pick} follow the order in which the work was done.
+\Cref{ch:background} gives the background, \cref{ch:system} the setup, \cref{ch:safety} the
+safety measures, \cref{ch:discussion} the discussion and \cref{ch:conclusions} the conclusions.

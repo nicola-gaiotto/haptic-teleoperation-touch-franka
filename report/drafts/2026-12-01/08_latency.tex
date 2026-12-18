@@ -1,0 +1,76 @@
+\chapter{Reducing the teleoperation lag}\label{ch:latency}
+
+After a demonstration on 2026-11-24 the supervisor and the tutor asked for a lower lag (a
+requirement for e.g.\ medical use), no workspace limitation, position--position coupling and a
+stronger Touch force. The lag came entirely from our own conservative parameters of
+\code{franka\_teleop} (\cref{tab:lag-params}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Parameters responsible for the lag, before and after tuning.}
+  \label{tab:lag-params}
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    Parameter & Before & After & Effect \\
+    \midrule
+    \code{position\_gain} $k_p$ & \SI{3}{\per\second} & \SI{15}{\per\second} & time constant $1/k_p$: 0.33 $\rightarrow$ \SI{0.07}{\second} \\
+    \code{max\_speed} & 0.02--\SI{0.05}{\metre\per\second} & \SI{0.5}{\metre\per\second} & long moves were speed-limited \\
+    \code{dynamics\_factor} & 0.05 & 0.15 & \code{franky} velocity/acceleration/jerk limits \\
+    \code{rate} & \SI{20}{\hertz} & \SI{50}{\hertz} & command rate \\
+    \code{state\_rate} & 10--\SI{20}{\hertz} & \SI{100}{\hertz} & rate of \topic{/franka/pose} \\
+    \code{max\_accel} (new) & -- & \SI{2}{\metre\per\second\squared} & ramp on the commanded velocity \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The acceleration ramp was added after an audible \SI{50}{\hertz} velocity ripple of
+$\pm\SI{0.02}{\metre\per\second}$ in \code{lag2}; it is applied after all the safety limits, so
+that these do not create velocity steps either.
+
+\section{Results}
+Lag is defined as the time shift that best aligns the robot and target positions.
+\Cref{tab:lag} lists the recordings of 2026-11-24 and \cref{fig:latency} compares the
+tracking before and after.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Lag measurements on the real FR3 (2026-11-24).}
+  \label{tab:lag}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    Bag & Settings & Result \\
+    \midrule
+    lag1, phase 1 & $k_p$ 3, \SI{5}{\centi\metre\per\second}, dynamics 0.3, \SI{50}{\hertz} & lag $\approx\SI{1.5}{\second}$ on $\pm\SI{20}{\centi\metre}$ moves (speed-limited) \\
+    lag1, phase 2 & $k_p$ 8, \SI{0.2}{\metre\per\second} & lag \SI{0.13}{\second}; then a reflex at \SI{0.15}{\metre\per\second} \\
+    lag2 & $k_p$ 8 / 15, dynamics 0.3 & lag 0.15 / \SI{0.08}{\second}, up to \SI{0.39}{\metre\per\second}; audible ripple \\
+    lag4 & $k_p$ 15, \SI{0.5}{\metre\per\second}, dynamics 0.15, \code{max\_accel} 2 & \SI{90}{\second} without reflex, \textbf{lag \SI{0.07}{\second}}, up to \SI{0.47}{\metre\per\second}, mean error 2--\SI{14}{\milli\metre} \\
+    lag7 & as lag4, from home, box $\pm 15/20/15$\,cm & \SI{65}{\second} without reflex, lag \SI{0.07}{\second}, mean error \SI{6}{\milli\metre} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{teleop_latency.png}
+  \caption{Tracking before (gain 3, speed limit) and after the tuning of \cref{tab:lag-params}.}
+  \label{fig:latency}
+\end{figure}
+
+\placeholder{New lag and tracking measurement with the final configuration (admittance on,
+\cref{ch:contact}): table lag per axis, error mean/p95, maximum speed.}
+
+\section{Discontinuity reflexes}
+The \code{libfranka} reflex \code{cartesian\_motion\_generator\_joint\_velocity\_discontinuity}
+(or \code{\ldots\_acceleration\_discontinuity}) stopped the robot several times during that day.
+Measured circumstances were: the clutch left engaged from a previous run (target
+\SI{8}{\centi\metre} from the robot at enable, \code{lag2}); a contact-limit stop during fast free
+motion, caused by a false force estimate (\cref{sec:fext-speed}), followed within \SI{0.4}{\second}
+(twice, \code{lag5}); and a robot that had drifted to an almost extended pose
+($x = \SI{51.5}{\centi\metre}$, $z = \SI{59.8}{\centi\metre}$), because the box is re-centred at
+every enable and was switched off (\code{lag6}, reflexes even at \SI{0.04}{\metre\per\second}).
+After going home and restoring a box ($\pm15$\,cm in $x$, $\pm20$\,cm in $y$, $\pm15$\,cm in $z$)
+no reflex occurred (\code{lag7}).
+\hypothesis{near-singular poses and steps in the commanded velocity cause these reflexes; the box
+is needed to keep away from such poses, not to limit the speed.}
+Two rules followed: release the clutch before enabling the robot, and start every session from the
+home pose.

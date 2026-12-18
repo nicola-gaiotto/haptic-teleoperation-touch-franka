@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>touch_raw_driver</name>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <description>
     ROS 2 driver for the 3D Systems Touch haptic device that commands the motors directly
     over USB (reverse-engineered HID protocol), without OpenHaptics. Publishes the stylus

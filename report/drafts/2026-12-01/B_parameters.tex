@@ -1,0 +1,56 @@
+\chapter{Parameters of the final configuration}\label{app:params}
+
+Configuration of the recordings adm6 and adm8 (2026-12-01), the best so far.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\code{franka\_teleop} parameters (adm6/adm8).}
+  \label{tab:params-franka}
+  \begin{tabularx}{\linewidth}{@{}lrX@{}}
+    \toprule
+    Parameter & Value & Meaning \\
+    \midrule
+    \code{control\_mode} & velocity & Cartesian velocity motions through \code{franky} \\
+    \code{position\_gain} & \SI{8}{\per\second} & $k_p$ of \cref{eq:pos-loop} \\
+    \code{max\_speed} & \SI{0.15}{\metre\per\second} & end-effector speed limit \\
+    \code{rate}, \code{state\_rate} & 50, \SI{100}{\hertz} & command rate, rate of \topic{/franka/pose} \\
+    \code{dynamics\_factor} & 0.15 & \code{franky} relative dynamics \\
+    \code{max\_accel} & \SI{2}{\metre\per\second\squared} & ramp on the commanded velocity \\
+    \code{workspace\_half\_size} & off & no workspace box \\
+    \code{admittance\_mass} & \SI{3}{\kilogram} & $M$ of \cref{eq:admittance} \\
+    \code{admittance\_damping} & \SI{50}{\newton\second\per\metre} & $D$ in free motion \\
+    \code{admittance\_contact\_damping} & \SI{300}{\newton\second\per\metre} & $D_c$ in contact \\
+    \code{admittance\_contact\_force} & \SI{3}{\newton} & force beyond the dead band at which $D = D_c$ \\
+    \code{admittance\_stiffness} & \SI{400}{\newton\per\metre} & $K$ \\
+    \code{admittance\_deadband} & \SI{5}{\newton} & $d$ \\
+    \code{impedance\_max\_offset} & \SI{0.02}{\metre} & $\Delta$: target within this distance of $x_r$ \\
+    \code{admittance\_max\_jerk} & \SI{100}{\metre\per\second\cubed} & jerk limit of $x_r$ \\
+    \code{admittance\_tracking\_gain} & \SI{2}{\per\second} & $k_c$ \\
+    \code{admittance\_velocity\_comp} & $[75, 35, 50]$\,\si{\newton\second\per\metre} & $B$, capped at \SI{3}{\newton} \\
+    \code{gripper\_force} & \SI{20}{\newton} & grasp force \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\code{touch\_to\_franka} and \code{touch\_raw\_driver} parameters (adm6/adm8).}
+  \label{tab:params-touch}
+  \begin{tabularx}{\linewidth}{@{}lrX@{}}
+    \toprule
+    Parameter & Value & Meaning \\
+    \midrule
+    \code{scale} & 1 & stylus to robot displacement \\
+    \code{buttons\_enabled} & true & button 1 clutch, button 2 gripper \\
+    \code{pp\_stiffness} & 60 (adm6), \SI{80}{\newton\per\metre} (adm8) & $K_h$ \\
+    \code{pp\_deadband} & \SI{1}{\centi\metre} (adm7/adm8) & $d_h$ \\
+    \code{pp\_damping} & \SI{1.0}{\newton\second\per\metre} & $D_h$ \\
+    \code{max\_force} & \SI{1.0}{\newton} & total force on the Touch \\
+    \code{force\_gain} & 6780 & command per \si{\newton\metre} (calibrated) \\
+    \code{rms\_limit} & 750 & thermal protection \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\placeholder{Check every value against the lab command lines of adm6/adm8 (dead zone of adm6,
+admittance filter time constant, contact force limit).}

@@ -1,0 +1,68 @@
+\chapter{System overview}\label{ch:system}
+
+\section{Hardware and software}
+\begin{table}[htbp]
+  \centering\small
+  \caption{Hardware and software used in the lab.}
+  \label{tab:setup}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Item & Details \\
+    \midrule
+    Master & 3D Systems Touch (USB ID \code{2988:0304}, serial 24079000373) \\
+    Slave & Franka Research 3 with Franka Hand, FCI at \code{172.16.0.2} \\
+    Lab PC & HP Z2 G9, Ubuntu with PREEMPT\_RT kernel \code{6.8.0-rt8}, ROS~2 Humble \\
+    Robot library & \code{franky} 1.1.1 \citep{franky} (on \code{libfranka}), in a conda environment (Python 3.10) \\
+    Touch driver & \code{touch\_raw\_driver} (this project), system Python with \code{pyusb} 1.3.1 \\
+    Development PC & Ubuntu 24.04, ROS~2 Jazzy, \code{franky} 2.0 and \code{franky-sim} for simulation \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The robot is driven from the lab PC, which also hosts the Touch: a single machine runs all
+nodes. \code{franky} talks to the robot through the Franka Control Interface (FCI) without ROS;
+it needs the real-time kernel and a user in the \code{realtime} group. The Touch driver runs with
+the system Python, the robot node with the conda Python where \code{franky} is installed; the two
+communicate through ROS~2 topics.
+
+\placeholder{Photo of the lab setup: operator with the Touch, FR3 with the Hand, objects on the table.}
+
+\section{Software architecture}
+\Cref{fig:architecture} shows the nodes and the main topics. The repository contains four ROS~2
+packages: \code{touch\_raw\_driver} (Touch driver), \code{touch\_teleop} (keyboard teleoperation and
+GUI of the Touch), and \code{franka\_teleop}, which contains both the robot node
+\code{franka\_teleop} and the coupling node \code{touch\_to\_franka}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      node distance=1.2cm and 1.6cm,
+      blk/.style={draw,rounded corners=2pt,align=center,minimum height=1.1cm,minimum width=3.0cm,
+                  fill=gray!6,font=\small},
+      hw/.style={blk,fill=blue!6},
+      lbl/.style={font=\scriptsize\ttfamily,align=center},
+      >={Stealth[length=2mm]}]
+    \node[hw]  (touch) {3D Systems\\Touch};
+    \node[blk, right=of touch] (drv) {\code{touch\_raw\_driver}\\\scriptsize system Python};
+    \node[blk, right=2.4cm of drv] (t2f) {\code{touch\_to\_franka}\\\scriptsize coupling};
+    \node[blk, below=1.8cm of t2f] (ft) {\code{franka\_teleop}\\\scriptsize conda, \code{franky}};
+    \node[hw,  left=2.4cm of ft] (fr3) {Franka Research 3\\+ Hand};
+    \draw[<->] (touch) -- node[lbl,above]{USB HID} (drv);
+    \draw[->] ([yshift=3mm]drv.east) -- node[lbl,above]{/touch/pose\\/touch/buttons} ([yshift=3mm]t2f.west);
+    \draw[<-] ([yshift=-3mm]drv.east) -- node[lbl,below]{/touch/force} ([yshift=-3mm]t2f.west);
+    \draw[->] ([xshift=-6mm]t2f.south) -- node[lbl,left]{/franka/target\\/franka/gripper} ([xshift=-6mm]ft.north);
+    \draw[<-] ([xshift=6mm]t2f.south) -- node[lbl,right]{/franka/pose\\/franka/wrench\_ext} ([xshift=6mm]ft.north);
+    \draw[<->] (ft) -- node[lbl,above]{FCI, 1 kHz} (fr3);
+  \end{tikzpicture}
+  \caption{Nodes and main topics of the teleoperation system.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Frames}
+The Touch frame \code{touch\_base} has $x$ to the operator's right, $y$ forward (towards the
+device) and $z$ up, in metres, with the origin at the centre of the workspace. The FR3 base
+frame, seen from the operator position in the lab, was measured on 2026-11-02 with
+\SI{1}{\centi\metre} moves along each axis: $+x$ is to the operator's right, $+y$ away from the
+operator, $+z$ up. The two frames therefore have the same orientation and no rotation is needed
+in the mapping. Only the position of the end effector is teleoperated; its orientation is kept
+fixed (gripper pointing down).

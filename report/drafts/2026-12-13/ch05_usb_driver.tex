@@ -1,0 +1,219 @@
+\chapter{Commanding the motors over USB}\label{ch:driver}
+
+The second deliverable was the reverse of the first: publish a message in ROS~2 and see the
+stylus move accordingly. This is the feedback channel of the final system, the path through
+which the robot's contacts reach the operator's hand.
+
+\section{The zero-current problem}
+On the laptop the motors never produced any force. This was the case with the ROS~2 driver of
+\cref{ch:pose}, with the OpenHaptics examples \code{HelloHapticDevice} and
+\code{CommandMotorDAC}, and with the vendor's diagnostic tool \code{TouchCheckup}. Under Windows
+on the same laptop, with the vendor's Windows driver and OpenHaptics~3.5, the forces worked, so
+the device itself was not faulty.
+
+To find where the command was lost, the hypotheses were tested one at a time, starting from the
+cheapest (\cref{tab:diagnosis}). The decisive test used \code{usbmon}, the USB monitor of the
+Linux kernel \citep{usbmon}, which logs every packet exchanged with a device. While a small
+program requested a constant force of \SI{1}{\newton}, 4263 packets were sent to the endpoint
+that carries the motor commands. \Cref{lst:usbmon} shows the first of them and the count of all
+distinct payloads: every packet carries the same three motor values.
+
+\begin{lstlisting}[caption={Motor packets captured while OpenHaptics was asked for \SI{1}{\newton}
+  (file \code{data/usb\_captures/usbmon\_K2.txt}). The three 16-bit motor fields all contain
+  \code{0x0800} = 2048, the zero-current value.},label={lst:usbmon}]
+$ grep "S Io:3:003:2" usbmon_K2.txt | head -1
+ffff89ff04ab2a80 520539825 S Io:3:003:2 -115:1 12 = 0a690000 00000800 08000803
+$ grep "S Io:3:003:2" usbmon_K2.txt | awk '{print $9, $10}' | sort | uniq -c
+   4263 00000800 08000803
+\end{lstlisting}
+
+The layout of these packets is described in \cref{sec:protocol}. With the raw
+command \code{CommandMotorDAC(3000)}, which bypasses the force-to-current conversion of the
+library, all \num{35538} captured packets still contained 2048. The library was therefore not
+converting a force wrongly: it was replacing every command with zero.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Diagnosis of the missing motor force on Linux.}
+  \label{tab:diagnosis}
+  \begin{tabularx}{\linewidth}{@{}XXX@{}}
+    \toprule
+    Hypothesis & Test & Result \\
+    \midrule
+    USB permissions & \code{ls -l /dev/bus/usb/...} & read and write for all users: excluded \\
+    Kernel HID driver in the way & \code{lsusb -t} & no driver bound; the vendor library detaches it, as expected \\
+    Commands do not leave the PC & \code{usbmon} capture & packets sent and acknowledged \\
+    Commands carry zero current & decoding of the captured packets & all 4263 packets carry 2048 \\
+    Only the force conversion is wrong & \code{CommandMotorDAC(3000)} & still 2048 in all \num{35538} packets \\
+    Motor over-temperature & vendor temperature file & room temperature: excluded \\
+    Driver version, locale, configuration folder & versions 2024.09.19 and 2025.12.10, \code{LC\_ALL=en\_US.UTF-8}, empty \code{\textasciitilde/.3dsystems/config} & no change \\
+    Broken installation & clean reinstall from the official files & no change; reading still works \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+OpenHaptics is closed source, so the fault could not be fixed inside the library. The captures
+showed, however, that the protocol is simple and periodic, which suggested bypassing the library
+and talking to the device directly.
+
+\section{USB protocol}\label{sec:protocol}
+The Touch is a USB~2.0 full-speed device of the HID class \citep{hidspec} with one interrupt
+endpoint in each direction, 64 bytes, polled every millisecond. While it is in use no kernel
+driver is bound to it: the vendor software detaches the generic HID driver and accesses the
+device from user space, and the new driver does the same through \code{pyusb} \citep{pyusb}.
+The protocol was decoded from the captures of the vendor software; it is not an official
+description, and the meaning of some fields is inferred from their size and behaviour.
+\Cref{fig:usb-reports} shows the two periodic reports, and \cref{app:usb} gives the details and
+the start-up queries.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      byte/.style={draw,minimum height=0.75cm,inner sep=0pt,font=\scriptsize,align=center,fill=white},
+      idx/.style={font=\tiny,gray}]
+    \def\u{0.55}
+    % ---- report 10
+    \node[anchor=west,font=\small\bfseries] at (0,1.0) {Report 10, PC $\rightarrow$ Touch (12 bytes, every \SI{2}{\milli\second})};
+    \foreach \x/\w/\t/\c in {0/1/ID\\0x0a/gray!15, 1/4/command counter\\uint32/white,
+        5/2/motor 0\\uint16/blue!10, 7/2/motor 1\\uint16/blue!10, 9/2/motor 2\\uint16/blue!10,
+        11/1/0x03/gray!15}{
+      \node[byte,fill=\c,minimum width=\w*\u cm,anchor=south west] at (\x*\u,0) {\t};
+      \node[idx,anchor=south west] at (\x*\u,-0.32) {\x};
+    }
+    % ---- report 11
+    \node[anchor=west,font=\small\bfseries] at (0,-1.1) {Report 11, Touch $\rightarrow$ PC (35 bytes)};
+    \foreach \x/\w/\t/\c in {0/1/ID/gray!15, 1/4/device counter/white, 5/4/echo of PC counter/white,
+        9/6/enc0--enc2 (arm)\\3 $\times$ int16/orange!15, 15/6/enc3--enc5 (gimbal)\\3 $\times$ int16/orange!8,
+        21/2/status/white, 23/2/btn 1/green!15, 25/2/btn 2/green!15, 27/8/status values/white}{
+      \node[byte,fill=\c,minimum width=\w*0.42 cm,anchor=south west] at (\x*0.42,-2.1) {\t};
+      \node[idx,anchor=south west] at (\x*0.42,-2.42) {\x};
+    }
+  \end{tikzpicture}
+  \caption{The two periodic HID reports of the Touch as decoded from the captures (byte offsets
+    below each field, little endian). A motor value of 2048 means zero current. The stylus
+    buttons are bit~0 of bytes 23 and 25 of report 11 (\cref{sec:buttons}).}
+  \label{fig:usb-reports}
+\end{figure}
+
+A first script, \code{raw\_motor\_test.py}, sent report 10 directly with a small non-zero value on one motor: the joint moved. The same test on the
+other two motors showed that all three respond, which confirmed both the protocol and the
+conclusion of \cref{tab:diagnosis}. \code{characterize\_motors.py} then applied $\pm 400$ command
+units to each motor with the arm free and recorded which encoder moved and in which direction
+(\cref{tab:motor-signs}). Two raw encoders also turned out to have the opposite sign of the
+values reported by OpenHaptics, which matters when the vendor software is used as a reference in
+\cref{ch:calib}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Motor--encoder pairs measured with \code{characterize\_motors.py}.}
+  \label{tab:motor-signs}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Motor & Encoder & A positive command makes the encoder & Motion of the stylus \\
+    \midrule
+    0 & \code{enc0} & decrease & rotation about the base axis \\
+    1 & \code{enc1} & decrease & up and down \\
+    2 & \code{enc2} & increase & towards and away from the operator \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Driver architecture}
+The new driver, \code{touch\_raw\_driver}, is a ROS~2 node written in Python with two threads
+(\cref{fig:driver}). The control thread exchanges one report 10 and one report 11 per cycle,
+computes the motor commands and applies the safety limits; it runs at about \SI{250}{\hertz},
+limited by the USB round trip. The ROS~2 executor publishes the state at \SI{100}{\hertz} and
+hands new targets, modes and forces to the control thread through a lock-protected state. Keeping
+USB and control out of the executor means that a slow subscriber cannot delay the motor
+commands.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw,rounded corners=2pt,align=left,font=\small,fill=gray!6,inner sep=5pt,text width=4.6cm},
+      hw/.style={draw,rounded corners=2pt,align=center,font=\small,fill=blue!6,minimum height=1cm,minimum width=2.2cm},
+      lbl/.style={font=\scriptsize\ttfamily,align=left},
+      >={Stealth[length=2mm]}]
+    \node[hw] (touch) {Touch};
+    \node[blk,right=1.3cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
+      exchange report 10 / 11\\
+      mode: \code{position}, \code{float}, \code{force}\\
+      gravity and friction feed-forward\\
+      saturation, thermal protection};
+    \node[blk,right=1.0cm of ctl] (ros) {\textbf{ROS 2 executor}\\
+      publish state at \SI{100}{\hertz}\\
+      receive targets, mode, force\\
+      parameter updates};
+    \draw[<->] (touch) -- node[above,font=\scriptsize]{USB} (ctl);
+    \draw[<->] (ctl) -- node[above,font=\scriptsize,align=center]{shared\\state} (ros);
+    \node[lbl,below=0.35cm of ros.south west,anchor=north west] (out) {publishes\\/touch/pose\\/touch/joint\_states\\/touch/buttons\\/touch/motor\_cmd};
+    \node[lbl,right=0.5cm of out.north east,anchor=north west] {subscribes\\/touch/enable\\/touch/mode\\/touch/target\\/touch/force};
+  \end{tikzpicture}
+  \caption{Structure of \code{touch\_raw\_driver}.}
+  \label{fig:driver}
+\end{figure}
+
+\subsection{Modes and control law}
+The driver starts disabled, sending zero current, and has three modes once enabled:
+\begin{itemize}
+  \item \code{position}: each joint follows a target with a PID controller plus feed-forward
+        terms;
+  \item \code{float}: only the gravity compensation is applied, so the stylus can be moved by
+        hand and stays where it is left;
+  \item \code{force}: as \code{float}, plus a Cartesian force at the stylus received on
+        \topic{/touch/force} (\cref{sec:force-mode}).
+\end{itemize}
+In \code{position} mode the command of motor $i$ is
+\begin{equation}
+  u_i = \sigma_i\Big(k_p\,\varepsilon_i + k_i\!\int\!\varepsilon_i\,\mathrm{d}t - k_d\,\dot e_i
+        + k_v\,\dot r_i + f_i\big(\mathrm{sign}(\dot r_i)\big)\Big) + g_i(q),
+  \qquad \varepsilon_i = r_i - e_i,
+  \label{eq:pid}
+\end{equation}
+where $e_i$ is the encoder count, $r_i$ a reference that moves towards the target at a limited
+speed, $\sigma_i = \pm1$ the measured motor sign, $f_i$ the friction feed-forward and $g_i(q)$ the
+gravity compensation, both identified in \cref{ch:calib}. When the reference is still, the
+friction term uses $\tanh(\varepsilon_i/30)$ instead of the sign of $\dot r_i$, which helps the
+last millimetres without chattering around the target. The integral is frozen while the output is
+saturated.
+
+The targets were first given in encoder counts on \topic{/touch/joint\_target}. Once the
+kinematic model of \cref{sec:kinematics} was available, the driver also accepted Cartesian
+targets in metres on \topic{/touch/target}, converted to joint targets by analytic inverse
+kinematics and clamped to the joint ranges recorded during calibration.
+
+\subsection{Safety}\label{sec:touch-safety}
+Bypassing OpenHaptics also bypasses its protections, so the driver has its own
+(\cref{tab:touch-safety}). The thermal protection replaces the temperature model of the vendor,
+which is not available: it is a conservative limit on the RMS command of each motor, chosen by me.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Protections of \code{touch\_raw\_driver}.}
+  \label{tab:touch-safety}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Protection & Behaviour \\
+    \midrule
+    Disabled at start & zero current until \code{true} is published on \topic{/touch/enable} \\
+    No jump at enable & the target is set to the current position \\
+    Limited reference speed & the reference moves towards the target at \code{max\_ref\_speed} \\
+    Saturation & command limited to \code{max\_delta}, with a hard limit in the code (600 at this stage) \\
+    Joint limits & Cartesian targets clamped inside the recorded joint ranges, with a \SI{5}{\percent} margin \\
+    Thermal protection & a motor whose RMS command over \SI{10}{\second} exceeds \code{rms\_limit} is capped at \SI{90}{\percent} of it until the RMS falls below \SI{85}{\percent} \\
+    Stale data, USB error & zero current when no valid state report arrives; on a USB error the node disables itself \\
+    Shutdown & Ctrl+C sends zero current before exiting; unplugging the power supply stops the motors \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Result}
+With the driver running, publishing joint targets recorded by hand brought the stylus back to
+those poses, and, with the Cartesian interface, a target at $x = +\SI{0.05}{\metre}$ moved the
+stylus \SI{5}{\centi\metre} to the operator's right. Without gravity compensation, however, the
+arm sagged when released and the PID had to hold it with the integral term alone; the gravity
+and friction models of the next chapter were needed before the Touch could follow a moving target
+smoothly.
+
+\placeholder{Short video or photo sequence: stylus moving to two Cartesian targets published from
+the terminal, with the terminal visible.}

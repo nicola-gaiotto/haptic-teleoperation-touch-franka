@@ -1,0 +1,73 @@
+\chapter{Background and related work}\label{ch:background}
+
+\section{Bilateral teleoperation}
+A bilateral teleoperator has a forward channel, in which the master motion commands the
+slave, and a feedback channel, in which forces at the slave are displayed on the master. Two
+requirements compete \citep{lawrence1993,hokayem2006}: \emph{stability} of the closed loop formed
+by operator, master, communication, slave and environment, and \emph{transparency}, i.e.\ how
+closely the operator feels the environment as if touching it directly. Lawrence showed that
+perfect transparency requires all four channels (master and slave positions and forces) and that
+the achievable transparency is limited by stability. Communication delays further destabilise
+force-reflecting schemes, which motivated passivity-based approaches \citep{hokayem2006}.
+
+The two classical two-channel architectures are:
+\begin{itemize}
+  \item \textbf{Position--position}: each side is driven towards the position of the other by a
+        spring--damper on the position error. No force sensor is needed; the operator feels the
+        tracking error, including the robot's inertia and friction in free motion.
+  \item \textbf{Force--position} (direct force reflection): the slave follows the master position
+        and the measured or estimated interaction force at the slave is displayed on the master,
+        scaled. Transparency is better in contact, but the loop through the force is more
+        prone to instability with stiff environments and delays.
+\end{itemize}
+Both were implemented in this project (\cref{ch:ff}).
+
+\section{Impedance and admittance control}
+For contact with the environment the robot side can be compliant. An \emph{impedance}
+controller commands a force (torque) from a motion error, $F = K(x_d-x) + D(\dot x_d-\dot x)$, and
+suits torque-controlled robots. An \emph{admittance} controller does the opposite: a measured
+force modifies the motion reference through a virtual mass--damper--spring,
+\begin{equation}
+  M\ddot x_r + D\dot x_r + K(x_r - x_d) = f_{\mathrm{env}},\label{eq:admittance-bg}
+\end{equation}
+and the reference $x_r$ is tracked by a stiff position or velocity controller. Admittance
+therefore fits robots commanded in position or velocity, such as the FR3 through its Cartesian
+velocity interface.
+
+\section{Related work with the Touch and Franka robots}
+\Cref{tab:literature} summarises the works read for comparison with this project.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Related teleoperation systems with a Touch master or a Franka slave.}
+  \label{tab:literature}
+  \begin{tabularx}{\linewidth}{@{}p{3.1cm}p{2.6cm}X@{}}
+    \toprule
+    Work & Devices & Relevant choices \\
+    \midrule
+    \citet{omarali2019} & Touch $\rightarrow$ Panda, unilateral &
+      Franka Cartesian velocity interface; $C_p = P(\alpha x_m - x_s) - D v_s$ used as the
+      reference velocity; velocities from an optimiser that respects the Franka velocity,
+      acceleration and jerk limits; stylus button held to couple (clutch). \\
+    \citet{pagliara2024,pagliara2025} & haptic master (2025: Touch) $\rightarrow$ UR10 with F/T sensor &
+      Robot in admittance $M\ddot p + K_D\dot p + K_P p = -f$; along the contact normal low
+      stiffness and very high damping (2025: $K_P = \SI{6000}{\newton\per\metre}$,
+      $K_D = \SI{12000}{\newton\second\per\metre}$, $M = \SI{50}{\kilogram}$). The force on the
+      master is a virtual impedance on the motion error, with a \SI{1}{\newton} dead band. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The design of \cref{ch:contact} follows these works: velocity interface with acceleration and
+jerk limits as in \citet{omarali2019}, a second-order admittance with high damping in contact
+as in \citet{pagliara2025}, and a position--position force with damping on the master.
+A difference is that the FR3 has no wrist force/torque sensor in our setup: the interaction force
+is the estimate \code{O\_F\_ext\_hat\_K} computed by \code{libfranka} from the joint torque sensors,
+whose errors are discussed in \cref{ch:ff,ch:contact}.
+
+\section{The 3D Systems Touch}
+The Touch is a desktop impedance-type haptic device: it measures 6 degrees of freedom (three arm
+joints with encoders, three gimbal angles with potentiometers) and actuates 3 (motors on the arm
+joints only). The datasheet gives a peak force of \SI{3.3}{\newton} and a continuous force of
+\SI{0.88}{\newton} \citep{touchspec}. Being an impedance device, it is commanded in force: moving
+the stylus to a point means applying a spring--damper force towards it.

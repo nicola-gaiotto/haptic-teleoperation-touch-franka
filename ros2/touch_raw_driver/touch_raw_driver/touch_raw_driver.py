@@ -27,7 +27,7 @@ Motor/encoder signs, measured with characterize_motors.py:
 Topics:
   publishes   /touch/joint_counts  std_msgs/Int32MultiArray  [enc0, enc1, enc2]
   publishes   /touch/encoders      std_msgs/Int32MultiArray  [enc0 .. enc5] (for phase 2)
-  publishes   /touch/buttons       sensor_msgs/Joy           stylus buttons [button 1 (near the tip), button 2]
+  publishes   /touch/buttons       sensor_msgs/Joy           stylus buttons [button 1 (dark), button 2 (light grey)]
   publishes   /touch/motor_cmd     std_msgs/Int32MultiArray  motor command (offset from 2048)
   subscribes  /touch/joint_target  std_msgs/Int32MultiArray  [t0, t1, t2]
   subscribes  /touch/enable        std_msgs/Bool
@@ -134,7 +134,7 @@ class TouchUSB:
         except usb.core.USBTimeoutError:
             return None
         if len(data) >= 35 and data[0] == 0x0B:
-            # Stylus buttons, bit 0 of bytes 23 (button 1, near the tip) and 25 (button 2):
+            # Stylus buttons, bit 0 of bytes 23 (button 1, dark, nearer the gimbal) and 25 (button 2):
             # found with tools/usb/button_sniffer.py on the lab Touch (2026-11-30).
             self.buttons = (data[23] & 1, data[25] & 1)
             return struct.unpack('<13h', data[9:35])[:6]

@@ -1,0 +1,48 @@
+\chapter{Discussion and limitations}\label{ch:discussion}
+
+\section{What the measurements show}
+\begin{itemize}
+  \item \textbf{Touch.} A driver written from the decoded USB protocol is sufficient to use the Touch
+        as a master on Linux, with \SI{100}{\hertz} pose, buttons and calibrated forces. The
+        limiting factor of the force is thermal: the peak can reach 1000 command units, but with
+        gravity compensation on the same motor the sustained force left is small.
+  \item \textbf{Lag.} The lag was a choice of conservative parameters, not a property of the
+        hardware or of ROS~2: \SI{0.07}{\second} was reached with the Cartesian velocity interface at
+        \SI{50}{\hertz}. Higher speeds made the discontinuity reflexes of \code{libfranka} the main
+        practical problem, especially near extended poses and at velocity steps.
+  \item \textbf{Force estimate.} \code{O\_F\_ext\_hat\_K} is good enough to detect and bound contacts
+        but has pose- and velocity-dependent errors of several newtons (up to \SI{25}{\newton} in fast
+        free motion). This is why direct force reflection was replaced by position--position
+        coupling, and why the admittance needs a dead band and a velocity compensation.
+  \item \textbf{Contact.} Bounding the commanded motion, not only the force, is what stabilised rigid
+        contacts: the admittance with a bounded target offset kept the force within
+        \SIrange{10}{15}{\newton} with the operator pushing, where the force limit alone oscillated up
+        to \SI{28}{\newton} and the internal impedance reached the \SI{30}{\newton} collision reflex.
+\end{itemize}
+
+\section{Comparison with the literature}
+The final scheme is close to \citet{omarali2019} on the robot side (velocity interface,
+clutch on a stylus button, acceleration and jerk limits) and to \citet{pagliara2025} for contact
+(admittance with high damping in contact, master force from the motion error with damping and a
+dead band). Differences: no force/torque sensor (estimate from joint torques), a much lower
+admittance stiffness ($K = \SI{400}{\newton\per\metre}$ against \SI{6000}{\newton\per\metre}),
+chosen so that the bound $K\Delta + d$ stays near \SI{13}{\newton} with a \SI{2}{\centi\metre} offset,
+and a Touch that can render only about \SI{1}{\newton}. In terms of \citet{lawrence1993}, the system
+trades transparency for stability: the operator feels the contact through the tracking error, not
+the contact force itself.
+
+\section{Limitations}
+\begin{itemize}
+  \item Only the position is teleoperated; the stylus orientation is not computed and the gripper
+        orientation is fixed.
+  \item The force calibration covers the vertical direction up to \SI{0.4}{\newton} (check) and
+        \SI{0.7}{\newton} (fit); the thermal limit \code{rms\_limit} is a conservative choice
+        without a vendor temperature model.
+  \item The Touch control loop runs in Python at about \SI{250}{\hertz}, below the \SI{1}{\kilo\hertz}
+        typical of haptic rendering.
+  \item No formal stability analysis (e.g.\ passivity) was done; stability was checked
+        experimentally on one rigid object (a bin) and by hand pushes.
+  \item The cause of some discontinuity reflexes is unknown; the near-singularity explanation is a
+        hypothesis.
+  \item The evaluation is technical (forces, lag, errors); no user study or task metrics yet.
+\end{itemize}

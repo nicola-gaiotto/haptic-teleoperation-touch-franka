@@ -1,0 +1,31 @@
+\chapter{Robot-side control (outline)}\label{ch:robot-pending}
+
+The control of the robot and the force feedback to the Touch are finished and working in the
+lab: the final system (repository version 1.0.0, 13 December 2026) follows the stylus with a
+delay of 60--\SI{70}{\milli\second}, keeps contacts with a bin and a rigid cube stable, and
+renders the contact on the stylus with up to \SI{1.5}{\newton}. The way this part is presented
+in the report will be agreed with the supervisor before it is written, so this chapter only lists
+the planned content (\cref{tab:robot-outline}). The measurements and the analysis already exist
+in the repository (\code{docs/04} to \code{docs/10}) and in an earlier draft of the report
+(\code{report/drafts/2026-12-01}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Planned content of the robot-side chapters.}
+  \label{tab:robot-outline}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Planned chapter & Content & Material \\
+    \midrule
+    Robot interface & \code{franky} and the Franka Control Interface; \code{franka\_teleop} with Cartesian velocity motions; keyboard teleoperation of the FR3; base axes; safety layer (enable, speed limit, box, timeout, recovery) & \code{docs/04}, \code{docs/safety.md} \\
+    Lag reduction & sources of lag; dynamics factor, loop rate, gain and speed limit; reflexes near extended poses; velocity feed-forward & \code{docs/07}, \code{docs/10} \\
+    Force feedback & external force estimate of the FR3; virtual walls; force reflection; position-position coupling; Touch force limits & \code{docs/06}, \code{docs/07} \\
+    Contact handling & impedance attempts; first- and second-order admittance; variable damping; velocity-dependent force bias; soft stop & \code{docs/09} \\
+    Final system & final configuration, tracking, contact and hand-push tests, demo video & \code{docs/10} \\
+    Discussion & comparison with the literature \citep{hokayem2006,omarali2019}; limitations & literature notes \\
+    Conclusions & results against the goals of \cref{tab:deliverables}; future work & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\placeholder{Write the robot-side chapters after the supervisor has approved the structure.}

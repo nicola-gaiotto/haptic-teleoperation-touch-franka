@@ -1,0 +1,36 @@
+\chapter{Stylus buttons and pick and place}\label{ch:pick}
+
+The two stylus buttons (\cref{tab:usb}) are published by the driver on \topic{/touch/buttons}. With
+two buttons, clutch, open and close cannot all be separate, so:
+\begin{itemize}
+  \item \textbf{button 1 = clutch, hold to move}: pressing engages the coupling, releasing stops
+        the robot, which therefore stops as soon as the operator lets go of the stylus (dead-man
+        behaviour), as in \citet{omarali2019};
+  \item \textbf{button 2 = gripper toggle}: each press closes or opens the Franka Hand through
+        \code{franky} (grasp with target width 0 and outer tolerance \SI{0.1}{\metre}, so any object
+        narrower than the opening is accepted, force \SI{20}{\newton}).
+\end{itemize}
+
+\section{Results}
+In the recording \code{pick1\_1642} (2026-11-30, \SI{685}{\second}; $k_p$ 8,
+\SI{0.2}{\metre\per\second}, box $\pm 15/20/15$\,cm, contact limit \SI{10}{\newton}, coupling
+\SI{30}{\newton\per\metre}) the operator made 42 clutch holds (1--\SI{17}{\second} each) and pressed
+the gripper button 10 times, with commands alternating close/open as expected: one test without an
+object and four pick-and-place cycles, all successful (\cref{fig:pick}). The tracking error while
+engaged was 2--\SI{17}{\milli\metre} on average per hold, at up to \SI{0.21}{\metre\per\second}.
+The largest change of the force estimate, \SI{13}{\newton}, occurred while pressing an object onto
+the table just before opening the gripper.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{pick_and_place.pdf}
+  \caption{Pick and place (2026-11-30, \code{pick1\_1642}): end-effector position, clutch holds
+    (shaded) and gripper commands.}
+  \label{fig:pick}
+\end{figure}
+
+\placeholder{Pick-and-place with the final admittance configuration: number of trials, success
+rate and completion time, with and without force feedback on the Touch (evaluation as in the
+literature).}
+
+\placeholder{Photo sequence of one pick-and-place cycle.}

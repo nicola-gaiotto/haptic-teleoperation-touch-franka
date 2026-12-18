@@ -1,0 +1,72 @@
+\chapter{Discussion and conclusions}\label{ch:conclusions}
+
+\section{Comparison with related work}
+The system is closest to the two works introduced in \cref{ch:background}. Like Omarali et
+al.\ \citep{omarali2019}, it drives a Franka arm with a Touch through the Cartesian velocity
+interface and couples the two devices only while a stylus button is held. They keep the commanded
+velocity, acceleration and jerk within the limits of the robot with an optimiser; here the same
+role is played by the limits on the admittance reference, and the reflexes of \cref{sec:delay}
+show why such limits are needed with this interface. Their system is unilateral, while this one
+renders the contacts on the stylus.
+
+The force feedback follows the scheme of Pagliara et al.\ \citep{pagliara2024,pagliara2025}: an
+admittance on the robot and, on the master, a spring and damper on the position error rather than
+the measured force. The main difference is the force measurement. Their dental system has a
+force/torque sensor at the wrist of a UR10; here the contact force is the estimate of the FR3 from
+its joint torque sensors. This estimate drifts with the pose and with the velocity by a few newtons, so a dead band
+of \SI{5}{\newton} and a velocity compensation were needed. The dead band sets the smallest
+contact force the robot reacts to, and with the stiffness of the admittance it sets the steady
+contact force, 10 to \SI{13}{\newton} in the tests.
+
+In the terms of Lawrence \citep{lawrence1993}, the position--position coupling was chosen for
+stability rather than transparency. Direct reflection of the force estimate oscillated with a
+small dead band, and its error of up to \SI{25}{\newton} in fast free motion would be felt as a
+contact that does not exist (\cref{sec:force-feedback}). The coupling has neither problem, at the cost of a light drag in free
+motion, which the operator feels as the tracking error of the robot. The delay study measured the
+same trade-off: in normal use the coupling stayed stable up to \SI{500}{\milli\second} each way,
+and with the stylus left free a softer spring tolerated more delay, with less force on the stylus
+for the same error (\cref{sec:eval-delay}).
+
+\section{Future work}
+Five extensions would take the system further.
+\begin{itemize}
+  \item \emph{Faster tracking.} The robot is commanded from Python at \SI{50}{\hertz} through
+        \code{franky}. More reactive settings lowered the tracking error to
+        \SI{4.8}{\milli\metre} RMS, but the motion became jerkier and some runs ended with a
+        motion-generator reflex (\cref{sec:eval-tracking}). A controller running in C++ at
+        \SI{1}{\kilo\hertz} on \code{libfranka} would allow a true Cartesian impedance and
+        faster tracking. It needs software that is not installed on the lab PC, and the advisor
+        had asked to use \code{franky}.
+  \item \emph{Force sensing.} The contact forces of \cref{ch:eval} are the estimate of the robot
+        from its joint torque sensors, which drifts by a few newtons with the pose and the
+        velocity. A wrist force/torque sensor would give an independent measurement and allow a
+        smaller dead band, and so smaller contact forces. Entering a held object as a load in
+        the robot model would remove its weight from the estimate; at present the dead band
+        rises to \SI{9}{\newton} while the gripper holds an object, enough for the
+        \SI{0.5}{\kilo\gram} bag.
+  \item \emph{Stylus force.} The stylus renders up to about \SI{1.3}{\newton}, while the
+        datasheet gives a peak of \SI{3.3}{\newton}. The command limit of 1600 and the thermal
+        protection of the driver were set without a model of the motor temperature, and such a
+        model would show how much more force is safe. The force gain was calibrated in the
+        vertical direction only, and at \SI{1.5}{\newton} requested the scale read
+        \SI{12}{\percent} less; a calibration along all three axes would make the rendered
+        force more accurate.
+  \item \emph{Orientation.} The gimbal of the stylus is read but not used. Orientation
+        teleoperation would use it, with the force feedback still limited to the three arm
+        motors.
+  \item \emph{Delay.} A passivity-based coupling, such as wave variables or time-domain
+        passivity \citep{hokayem2006}, is the usual way to keep the coupling stable under delay
+        without lowering its stiffness.
+\end{itemize}
+
+\section{Conclusions}
+The project reached its target application: a pick-and-place task carried out by
+teleoperating the FR3 with the Touch, with the contacts of the robot felt on the stylus. On the
+way, the Touch had to be made usable on Linux with a new USB driver, since the vendor library
+sent zero motor current, and calibrated for kinematics, gravity, friction and force. In the final
+system the robot follows the stylus 60 to \SI{70}{\milli\second} behind; with the stylus moving at
+up to \SI{0.2}{\metre\per\second} the tracking error is \SI{5.2}{\milli\metre} RMS. Contacts with a
+bin and a rigid cube stay steady at 10 to \SI{13}{\newton} with up to about \SI{1.3}{\newton} on the
+stylus, and the stylus follows the robot when the robot is pushed by hand. With up to \SI{500}{\milli\second} of
+delay added in each direction the system stayed stable in normal use, with the robot lag growing
+by the added delay.

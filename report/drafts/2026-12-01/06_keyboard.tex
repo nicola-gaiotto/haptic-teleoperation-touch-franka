@@ -1,0 +1,53 @@
+\chapter{Keyboard teleoperation}\label{ch:keyboard}
+
+Before coupling the two devices, each was teleoperated with the keyboard through the standard
+ROS~2 node \code{teleop\_twist\_keyboard}, which publishes velocity commands
+(\code{geometry\_msgs/Twist}). Using the same velocity interface for both made the later
+coupling a change of the input only.
+
+\section{Touch}
+The node \code{twist\_to\_target} (package \code{touch\_teleop}) integrates the velocity into a
+moving Cartesian target for the driver, kept inside a workspace box, at most \SI{2}{\centi\metre}
+ahead of the real stylus along the commanded axes, and stopped \SI{0.55}{\second} after the last
+key. A control panel (\code{touch\_dashboard}) shows the stylus position and accepts the arrow keys,
+and RViz shows the 3D model of the Touch (URDF of \code{omni\_description}, with an elbow-offset
+correction that brings the model within \SI{1}{\milli\metre} of the measured kinematics).
+
+Tracking at about \SI{2.5}{\centi\metre\per\second} was measured with
+\code{teleop\_tracking\_report.py} (\cref{tab:touch-tracking}). Compensating half of the joint
+friction (\cref{tab:friction}) plus a velocity feedforward removed the lag and the left/right
+asymmetry. The top of the teleoperation workspace was lowered to $z = \SI{5}{\centi\metre}$,
+because higher up the second link needs more than the 600 command limit. The tutor validated this
+step in October 2026.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Keyboard teleoperation of the Touch: tracking before and after tuning.}
+  \label{tab:touch-tracking}
+  \begin{tabularx}{\linewidth}{@{}Xccc@{}}
+    \toprule
+    Configuration & Lag right & Lag left & $\le$2\,mm after release \\
+    \midrule
+    initial gains ($k_p$ 0.5, gravity gain 0.7) & \SI{0.31}{\second} & \SI{1.17}{\second} & never \\
+    + friction and velocity feedforward, $k_p$ 0.8, gravity 0.85 & \SI{0.15}{\second} & \SI{0.08}{\second} & immediately \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\placeholder{Screenshot of the control panel and of the RViz model of the Touch.}
+
+\section{Franka Research 3}
+\code{franka\_teleop} receives velocity commands and turns each into a short \code{franky}
+\code{Cartesian\-Velocity\-Motion} that replaces the previous one; when commands stop, no new motion
+is started and the robot decelerates to zero. Only the linear velocity is commanded. The node
+starts disabled and has a speed limit, a workspace box around the pose at enable time, a command
+timeout and a recovery service (\cref{ch:safety}).
+
+The node was first tested in \code{franky-sim} (ROS~2 Jazzy, 2026-11-01) and then on the real FR3
+(2026-11-02). A velocity of \SI{1}{\centi\metre\per\second} held for \SI{1}{\second} along each
+base axis moved the robot by \SIrange{0.94}{1.00}{\centi\metre} in the commanded direction, which
+established the base axes of \cref{ch:system}. During keyboard teleoperation from a pose
+\SI{0.63}{\metre} from the base, the robot rejected a command with
+\code{cannot start at singular pose} near the box limit. An optional \code{go\_home} (slow joint
+motion to the Franka ``ready'' pose, end effector at $(0.307, 0.000, 0.487)$\,m) was added; from
+there all key directions worked up to the box limits without errors.

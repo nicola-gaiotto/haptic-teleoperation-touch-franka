@@ -1,0 +1,172 @@
+\chapter{Setup}\label{ch:setup}
+
+This part is for a student who wants to use the system again. It describes the lab as it was in
+December 2026, with the branch \code{main} of the repository at version 1.1.0, and it does not
+repeat the design choices of Part~\ref{part:report}. Every command block runs in its own
+terminal. The values in \cref{app:params} and the README files of the packages complete it.
+
+\section{Hardware}
+\Cref{tab:hardware} lists what is needed and \cref{fig:lab-setup} shows how it is arranged.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Hardware of the teleoperation setup.}
+  \label{tab:hardware}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Item & Details \\
+    \midrule
+    3D Systems Touch & USB ID \code{2988:0304}, serial 24079000373, with its own power supply. The
+      calibration files in the repository belong to this unit. \\
+    Franka Research~3 & with the Franka Hand; FCI and Desk at \code{172.16.0.2} \\
+    Emergency stop & the stop button of the FR3 (\cref{fig:objects}), within reach of the operator
+      in every test \\
+    Lab PC & HP Z2 G9. The PCI Ethernet port goes to the robot (network profile \code{franka}),
+      a USB Ethernet adapter to the university network (profile \code{Lab\_network}). \\
+    Kitchen scale & only for the force calibration (\cref{sec:recal-force}); \SI{1}{\gram} resolution \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \node[anchor=south west,inner sep=0] (img) at (0,0)
+      {\includegraphics[height=6.5cm]{photos/touch_back.jpg}};
+    \begin{scope}[x={(img.south east)},y={(img.north west)}]
+      \photolabel{(0.18,0.10)}{(0.465,0.19)}{USB}
+      \photolabel{(0.85,0.10)}{(0.61,0.20)}{power}
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Connections at the back of the Touch: the USB cable on the left and
+    the cable of the power supply on the right.}
+  \label{fig:touch-connections}
+\end{figure}
+
+\section{Before each session}\label{sec:before-session}
+\begin{enumerate}
+  \item \emph{Touch.} Put the stylus in the inkwell and connect the power supply and the USB
+        cable (\cref{fig:touch-connections}). The command \code{lsusb} must list
+        \code{2988:0304 3D Systems Haptic Device}. Without power the driver still reads the
+        pose, but the motors do nothing (\cref{sec:troubleshooting}).
+  \item \emph{Lab PC.} Boot the real-time kernel, \code{6.8.0-rt8}, from the GRUB menu
+        (\emph{Advanced options}) if it is not the default. \code{uname -r} shows the running
+        kernel, and \code{cat /sys/kernel/realtime} must print 1. The network profile
+        \code{franka} must be active on the port connected to the robot.
+  \item \emph{Robot.} Switch on the FR3 and open Desk in a browser at \code{172.16.0.2}. Unlock
+        the joints, select Execution mode and activate FCI (\cref{fig:desk}).
+  \item \emph{Area.} Clear the table around the robot and keep the emergency stop at hand.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{photos/desk_ready.png}
+  \caption{Desk ready for teleoperation. In the panel on the right: joints unlocked,
+    FCI on and Execution mode.}
+  \label{fig:desk}
+\end{figure}
+
+\section{Software on the lab PC}\label{sec:lab-pc}
+\Cref{tab:lab-pc} is the state of the lab PC on which all the robot tests of
+Part~\ref{part:report} were run. The user account is not an administrator, so nothing in this manual needs
+\code{sudo} on that PC.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Software on the lab PC (December 2026).}
+  \label{tab:lab-pc}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Item & State \\
+    \midrule
+    Kernel & \code{6.8.0-rt8} with PREEMPT\_RT; the user is in the \code{realtime} group, which
+      \code{franky} needs \\
+    ROS~2 & Humble, in \code{/opt/ros/humble} \\
+    \code{franky} & \code{franky-control} 1.1.1 in the conda environment \code{franky\_env}
+      (Python 3.10). The environment belongs to the advisor's setup: do not upgrade it or
+      install other packages into it. \\
+    \code{pyusb} & 1.3.1, installed for the user only with
+      \code{/usr/bin/python3 -m pip install -{}-user pyusb}; \code{numpy} and \code{libusb}
+      were already there \\
+    USB access & a udev rule for \code{2988:0304}, added by the advisor; without it the driver
+      stops with \code{USBError: [Errno 13] Access denied} \\
+    Workspace & \code{\textasciitilde/franka\_ws}, with the repository in \code{src/} \\
+    Calibration & \code{kinematics.json} and \code{gravity.json} in
+      \code{\textasciitilde/.touch\_raw\_driver}, copied from \code{calibration/} of the repository \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The terminals open with the conda \code{base} environment active. The Touch driver,
+\code{touch\_to\_franka} and the \code{ros2} tools need the system Python, while
+\code{franka\_teleop} needs the Python of \code{franky\_env}. Each terminal therefore starts with
+one of the two headers below, and the commands in this manual always repeat them.
+
+\begin{lstlisting}[title={Header of a terminal on the Touch side (system Python)}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+\end{lstlisting}
+
+\begin{lstlisting}[title={Header of the robot terminal (conda Python with franky)}]
+source /opt/ros/humble/setup.bash
+conda activate franky_env && source ~/franka_ws/install/setup.bash
+\end{lstlisting}
+
+\section{Updating and building the code}\label{sec:build}
+The lab PC follows the branch \code{main} of the repository. To update and build:
+
+\begin{lstlisting}[title={Update and build (Touch-side header)}]
+conda deactivate
+source /opt/ros/humble/setup.bash
+cd ~/franka_ws/src/haptic-teleoperation-touch-franka
+git checkout main && git pull
+cd ~/franka_ws
+colcon build --symlink-install --packages-select touch_raw_driver touch_teleop franka_teleop
+\end{lstlisting}
+
+With \code{-{}-symlink-install} a change to an existing Python file takes effect at the next start
+of the node, but a new file, such as a new parameter file, needs a build. During the project,
+changes not yet merged were tried on a local branch (for example \code{test-holding}) and the PC
+was brought back to \code{main} afterwards.
+
+\section{Installing on another computer}\label{sec:install}
+\paragraph{Touch only.} Any Ubuntu PC with ROS~2 (Jazzy and Humble were used) can run the Touch;
+the vendor software is not needed.
+
+\begin{lstlisting}[title={Touch packages on a new PC}]
+sudo apt install python3-usb python3-numpy python3-tk \
+     ros-$ROS_DISTRO-teleop-twist-keyboard ros-$ROS_DISTRO-xacro
+mkdir -p ~/geomagic_ws/src && cd ~/geomagic_ws/src
+git clone https://github.com/nicola-gaiotto/haptic-teleoperation-touch-franka.git
+cd ~/geomagic_ws
+colcon build --symlink-install --packages-select touch_raw_driver touch_teleop
+source install/setup.bash
+mkdir -p ~/.touch_raw_driver
+cp src/haptic-teleoperation-touch-franka/calibration/*.json ~/.touch_raw_driver/
+\end{lstlisting}
+
+The user also needs write access to the USB device. On the laptop it came from the udev rule
+installed by the Touch Device Driver (\code{99-3dsystems.rules}); on the lab PC the advisor added
+one. Two parts are optional. The 3D model of the Touch in RViz comes from the package
+\code{omni\_description} of the driver used in \cref{sec:pose}; without it the launch file prints
+a message and starts without the model. The vendor software, OpenHaptics and the Touch Device
+Driver, is needed only for the kinematic calibration (\cref{sec:recal-kin}); its installation on
+Ubuntu 24.04 is described in \code{docs/00\_setup.md}.
+
+\paragraph{Robot.} \code{franky} needs the PREEMPT\_RT kernel, membership of the
+\code{realtime} group, FCI activated in Desk, and a \code{franky} build that matches the system
+version of the robot; its installation guide explains how to choose one \citep{franky}. On the
+laptop \code{franky} was installed with \code{pip} in a virtual environment created with
+\code{-{}-system-site-packages}, and the package was built with that environment active, through
+\code{python3 -m colcon build}. Without a robot, \code{franky-sim} runs the same node in
+simulation:
+
+\begin{lstlisting}[title={Robot node in simulation (laptop, virtual environment with franky-sim)}]
+source ~/franky_venv/bin/activate
+source /opt/ros/jazzy/setup.bash && source ~/geomagic_ws/install/setup.bash
+ros2 launch franka_teleop franka_teleop.launch.py simulate:=true
+\end{lstlisting}
+
+\paragraph{Another Touch.} A different unit needs its own calibration files and force gain
+(\cref{sec:recalibration}). The files of this unit would give wrong positions and wrong gravity
+compensation on another one.
