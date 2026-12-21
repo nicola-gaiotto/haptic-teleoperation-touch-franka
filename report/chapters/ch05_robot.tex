@@ -256,6 +256,52 @@ the lab:
 robot model does not include.}
 
 \section{Final configuration}\label{sec:final-config}
+\Cref{fig:control} puts together the parts of this chapter. The stylus position becomes a target
+for the admittance, which turns the target and the estimated contact force into a velocity for
+the robot, and the coupling turns the difference between the robot position and the target into
+the force on the stylus. The two delay blocks were added for the study of \cref{sec:eval-delay}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      >={Stealth[length=1.8mm]},
+      blk/.style={draw,rounded corners=2pt,fill=gray!6,align=center,font=\footnotesize,
+                  inner sep=3pt,minimum height=1.3cm},
+      dev/.style={draw,rounded corners=2pt,fill=blue!6,align=center,font=\footnotesize,
+                  minimum height=1.3cm,minimum width=1.35cm},
+      dly/.style={draw,dashed,align=center,font=\scriptsize,minimum height=0.75cm,inner sep=2pt},
+      sig/.style={font=\scriptsize,above}]
+    \node[dev] (touch) {Touch};
+    \node[blk,right=0.75cm of touch,text width=1.75cm] (map) {clutch and\\mapping\\\cref{eq:mapping}};
+    \node[dly,right=0.55cm of map] (df) {delay\\fwd};
+    \node[blk,right=0.55cm of df,text width=2.35cm] (adm) {admittance\\\cref{eq:admittance}\\$M$, $D$, $K$, dead band};
+    \node[blk,right=0.75cm of adm,text width=1.9cm] (vel) {$v = \dot x_r$\\$+\,k_t (x_r - p_f)$};
+    \node[dev,right=0.75cm of vel] (fr3) {FR3};
+    \node[blk,below=1.25cm of df,xshift=4mm,text width=3.0cm] (cpl) {coupling \cref{eq:pp}\\$F_t = K_h\,\delta(e) + D_h\,\dot e$\\$e = p_f - p^\ast$};
+    \node[dly] (db) at (cpl -| vel) {delay\\bwd};
+    % forward path
+    \draw[->] (touch) -- node[sig]{$p_t$} (map);
+    \draw[->] (map) -- node[sig]{$p^\ast$} (df);
+    \draw[->] (df) -- (adm);
+    \draw[->] (adm) -- node[sig]{$x_r$} (vel);
+    \draw[->] (vel) -- node[sig]{$v$} (fr3);
+    % robot feedback to franka_teleop
+    \draw[->] (fr3.north) -- ++(0,0.55) -| node[pos=0.25,sig]{$f_{\mathrm{env}}$ (estimate)} (adm.north);
+    \draw[->] ([xshift=-3mm]fr3.south) -- ++(0,-0.4) -| node[pos=0.25,below,font=\scriptsize]{$p_f$} (vel.south);
+    % backward path
+    \draw[->] ([xshift=3mm]fr3.south) |- (db.east);
+    \draw[->] (db) -- node[sig]{$p_f$} (cpl);
+    \draw[->] (map.south) |- ([yshift=2mm]cpl.west);
+    \node[font=\scriptsize,anchor=south east] at ([yshift=2mm,xshift=-1mm]cpl.west) {$p^\ast$};
+    \draw[->] ([yshift=-2mm]cpl.west) -| node[pos=0.25,below,font=\scriptsize]{$F_t$} (touch.south);
+  \end{tikzpicture}
+  \caption{Control scheme of the final system. The clutch, the mapping, the coupling and the two
+    delay blocks (dashed, zero in normal use) are computed in \code{touch\_to\_franka} at
+    \SI{100}{\hertz}; the admittance and the velocity command in \code{franka\_teleop} at
+    \SI{50}{\hertz}. The Touch driver turns $F_t$ into motor commands with \cref{eq:force}.}
+  \label{fig:control}
+\end{figure}
+
 \Cref{tab:final-config} lists the main parameters of the final system. They are stored in one file, \code{teleop\_final.yaml}, loaded after the default
 parameter file of each node. There is no workspace limit: the advisor and the supervisor asked
 for it to be removed, and the admittance bounds the contact force while the collision reflex of

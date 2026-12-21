@@ -8,7 +8,7 @@ software could read the device but not drive its motors.
 \section{Reading the pose with the vendor software}\label{sec:pose}
 The ROS~2 driver \code{Geomagic\_Touch\_ROS2} \citep{geomagicros2}, tested at commit
 \code{7a13541}, reads the device through the OpenHaptics HD API and publishes the pose on
-\topic{/phantom/pose}. \code{ros2 topic hz} reported 17\,000 to \SI{18000}{\hertz} instead of
+\topic{/phantom/pose}. \code{ros2 topic hz} reported about 17\,000 to \SI{18000}{\hertz} instead of
 the configured \SI{1000}{\hertz}. The publishing timer was created with
 \code{std::chrono::seconds(1/publish\_rate)}, an integer division that equals zero, so the timer
 fired as fast as the executor could run it. Writing the period in microseconds,

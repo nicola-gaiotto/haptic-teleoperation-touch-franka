@@ -54,7 +54,10 @@ Delay-error and time-delay figures, in the report style, from the scripts of `to
 
 ```bash
 python3 report/scripts/make_figures_tools.py --final <video_1709 bag folder> \
-    --delay <folder with the dly_* and rel_* bag folders> --out report/figures
+    --delay <folder with the dly_* and rel_* bag folders of 2026-12-15, -17 and -18> \
+    [--video <phone video IMG_9084.mp4> --video-bag <video_dly250 bag folder>] --out report/figures
 ```
+
+With `--video` it also writes the video figure `delay_R3_video.pdf` (needs `ffmpeg`).
 
 All scripts need `numpy` and `matplotlib`.
