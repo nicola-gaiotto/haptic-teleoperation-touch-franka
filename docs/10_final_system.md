@@ -299,7 +299,7 @@ and slows down.
 
 ![Oscillation against the delay](media/delay_R6_oscillation_vs_delay.png)
 
-Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`;
+Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of the three lab days> <out_dir>`;
 video figure: `tools/analysis/delay_video_figure.py <video.mp4> <video_dly250 bag> <out_dir>`.
 
 ## Future work

@@ -12,13 +12,19 @@
   $u_i$ & motor command of motor $i$, offset from the zero-current value 2048 \\
   $g_i$ & motor command that holds the arm against gravity \\
   $J$ & Jacobian of the stylus position with respect to the encoders \\
-  $F$ & force at the stylus tip \\
+  $F$ & force at the stylus tip, in the driver \\
   $k_F$ & force gain, motor command per newton metre \\
   $x_r$ & reference of the robot admittance \\
   $M, D, K$ & mass, damping and stiffness of the admittance \\
+  $D_0$ & damping of the admittance in free motion \\
+  $\alpha$ & gain of the velocity feed-forward of the admittance \\
   $f_{\mathrm{env}}$ & force of the environment on the robot (estimate) \\
+  $F_t$ & force sent to the stylus by the position--position coupling \\
+  $e$ & error of the coupling, $p_f - p^\ast$ \\
   $K_h, D_h$ & stiffness and damping of the position--position coupling on the stylus \\
   $k_t$ & gain with which the robot tracks $x_r$ \\
+  $v$ & velocity commanded to the robot \\
+  $T$ & round trip of the coupling, with the added delays \\
 \end{tabular}
 
 \section*{Abbreviations}

@@ -228,7 +228,9 @@ contacts with the bin.
 
 With the same delay in both directions (\cref{tab:delay}, \cref{fig:delay-effect}) the robot lag
 was the forward delay plus 40 to \SI{50}{\milli\second}, and the tracking error grew from 5 to
-\SI{35}{\milli\metre} RMS. In this study the lag is the time shift that best aligns the robot
+\SI{35}{\milli\metre} RMS. The error is roughly the stylus speed times the lag, and the motions
+were made by hand at speeds that differed between recordings, so the error does not grow evenly
+with the delay. In this study the lag is the time shift that best aligns the robot
 position with the target over the free-motion segments of a recording. Without added delay it
 gives \SI{40}{\milli\second}, against the \SI{60}{\milli\second} of \cref{sec:eval-tracking},
 which comes from another recording and from the velocity cross-correlation, so only the growth
@@ -244,8 +246,11 @@ feels like a damper. With \SI{250}{\milli\second} each way, $T \approx \SI{0.54}
 \SI{5}{\centi\metre\per\second} the stylus is \SI{27}{\milli\metre} ahead of the robot position it
 receives: the spring alone asks for about \SI{2.4}{\newton}, more than the force limit.
 
-With the delay in one direction only (\cref{tab:delay-oneway}) the two directions have different
-effects. A forward delay sets the robot lag and the tracking error, as in \cref{tab:delay}. A
+With the delay in one direction only (\cref{tab:delay-oneway}, \cref{fig:delay-effect}) the two
+directions have different effects. A forward delay sets the robot lag and the tracking error, as in \cref{tab:delay}; at
+\SI{100}{\milli\second} the error was larger than with the delay in both directions, 11.2
+against \SI{6.0}{\milli\metre}, because the stylus moved faster in that recording, 0.08 against
+\SI{0.05}{\metre\per\second} RMS. A
 backward delay leaves the robot as fast as without delay, 40 to \SI{50}{\milli\second} behind
 the stylus with an error of 3 to \SI{4}{\milli\metre} RMS, but the drag on the stylus grows
 nearly as much as with a forward delay of the same size, since both lengthen the round trip. At
@@ -294,7 +299,8 @@ the robot oscillated at any delay, up to \SI{500}{\milli\second} each way or in 
   \centering
   \includegraphics[width=\linewidth]{delay_R1_effect.pdf}
   \caption{Effect of the injected delay on the robot lag, on the tracking error and on the drag
-    felt on the stylus.}
+    felt on the stylus, with the same delay in both directions and with the delay in one direction
+    only (the values of \cref{tab:delay,tab:delay-oneway}). Dotted grey: the added delay alone.}
   \label{fig:delay-effect}
 \end{figure}
 
@@ -332,7 +338,8 @@ releases without added delay were stable. With \SI{25}{\milli\second} in the rob
 direction the stylus oscillated, \SI{13}{\centi\metre} peak to peak at \SI{2.6}{\hertz}, with the
 stylus force saturated; with \SI{50}{\milli\second} the oscillation was \SI{14}{\centi\metre} at
 \SI{2.3}{\hertz}, and with \SI{100}{\milli\second}, after a hand push on the robot,
-\SI{19}{\centi\metre} at \SI{2.1}{\hertz}. The robot itself moved 1 to \SI{3}{\centi\metre}, and
+\SI{19}{\centi\metre} at \SI{2.1}{\hertz}. The robot itself oscillated by only 2 to
+\SI{3}{\centi\metre} peak to peak, and
 at both 25 and \SI{50}{\milli\second} the second oscillation ended with a robot reflex. Doubling
 the damping $D_h$ to 3 left one oscillation in nine releases, again followed by a reflex, while
 halving the stiffness $K_h$ to \SI{50}{\newton\per\metre} made all 15 releases at
