@@ -4,12 +4,11 @@
 """Delay-study figures and numbers of docs/10 and of the report (labs 2026-12-15 and 2026-12-17).
 No ROS needed.
 
-Usage: delay_figures.py <dir> <out_dir>   (dly_ and rel_ bags of 2026-12-15, -17 and -18 in one folder)
+Usage: delay_figures.py <dir> <out_dir>   (dly_ bags of 2026-12-15 and 2026-12-17 in one folder)
 
 <dir> holds the bag folders of the study:
   dly_FFF_BBB  injected forward/backward delay in ms (touch_to_franka delay_forward /
                delay_backward); free motion with button 1 held, bin contacts, pushes;
-               the same delay both ways, or one direction only (dly_FFF_000, dly_000_BBB);
   rel_000b, rel_025, rel_050, rel_050_k50   release test (clutch latched, stylus pushed and let go).
 Figures: delay_R1_effect, delay_R2_tracking_example and delay_R6_oscillation_vs_delay (used in
 docs/10 and in the report), plus delay_R4_oscillation and delay_R5_release_test (extra views of
@@ -28,16 +27,12 @@ ft.TOPICS = ('/touch/buttons', '/franka/pose', '/franka/wrench_ext', '/touch/for
              '/touch_to_franka/target_local')
 ft.DECODERS['geometry_msgs/msg/Vector3Stamped'] = ft._stamped_3d
 plt.rcParams['axes.axisbelow'] = True
-BLUE, ORANGE, GREY, AQUA = '#0072B2', '#E69F00', '#888888', '#009E73'
+BLUE, ORANGE, GREY = '#0072B2', '#E69F00', '#888888'
 STYLUS, ROBOT = ORANGE, BLUE        # line colours (the report overrides them)
 # Figure sizes [in] and font sizes [pt] of titles and labels. The report overrides them
 # (report/scripts/make_figures_tools.py), because it prints the figures at the text width.
 FIGSIZE = {'R1': (13.5, 3.6), 'R2': (9, 6), 'R4': (6, 3.2), 'R5': (8, 7), 'R6': (8, 9.5)}
 FS_TITLE, FS_TEXT = 11, 9
-MS = 5                              # marker size of the R1 lines
-LEGEND_TOP = 0.88                   # top of the R1 panels, legend above
-R1_TITLES = ('Robot lag behind the stylus [ms]', 'Tracking error, RMS [mm]',
-             'Drag felt on the stylus, free motion [N]')
 
 
 def interp(a, t):
@@ -97,36 +92,19 @@ def main():
     print('recording      delay [ms]  error RMS [mm]  stylus force [N]')
     for n in names:
         print(f"{n:14s} {res[n]['delay']:8.0f} {res[n]['err']:12.1f} {res[n]['force']:14.2f}")
-    # lines against the real delay: same delay both ways, and each direction alone (0 = no delay)
-    fwd = sorted([n for n in names if int(n.split('_')[1]) > 0 and int(n.split('_')[2]) == 0],
-                 key=lambda n: int(n.split('_')[1]))
-    bwd = sorted([n for n in names if int(n.split('_')[1]) == 0 and int(n.split('_')[2]) > 0],
-                 key=lambda n: int(n.split('_')[2]))
-    zero = [n for n in sym if int(n.split('_')[1]) == 0]
-    series = [(sym, lambda n: int(n.split('_')[1]), BLUE, 'o', '-', 'same delay both ways'),
-              (zero + fwd, lambda n: int(n.split('_')[1]), ORANGE, 's', '--', 'Touch \u2192 robot only'),
-              (zero + bwd, lambda n: int(n.split('_')[2]), AQUA, '^', ':', 'robot \u2192 Touch only')]
+    lab = [str(int(n.split('_')[1])) for n in sym]
     fig, (a1, a3, a2) = plt.subplots(1, 3, figsize=FIGSIZE['R1'])
-    for ax, key, title in ((a1, 'delay', R1_TITLES[0]), (a3, 'err', R1_TITLES[1]),
-                           (a2, 'force', R1_TITLES[2])):
-        for runs, x, col, mk, ls, lab in series:
-            if len(runs) < 2:
-                continue
-            ax.plot([x(n) for n in runs], [res[n][key] for n in runs], color=col, marker=mk, ls=ls,
-                    ms=MS, label=lab)
+    for ax, key, fmt, title in ((a1, 'delay', '{:.0f}', 'Robot lag behind the stylus [ms]'),
+                                (a3, 'err', '{:.0f}', 'Tracking error, RMS [mm]'),
+                                (a2, 'force', '{:.2f}', 'Drag felt on the stylus, free motion [N]')):
+        vals = [res[n][key] for n in sym]
+        for r, v in zip(ax.bar(lab, vals, color=BLUE, width=0.6), vals):
+            ax.text(r.get_x() + r.get_width() / 2, v, fmt.format(v), ha='center', va='bottom', fontsize=FS_TEXT)
         ax.set_title(title, loc='left', fontsize=FS_TITLE)
-        ax.set_xlabel('added delay [ms]'); ax.set_xlim(-15, 515); ax.set_ylim(bottom=0)
-        ax.set_xticks(range(0, 501, 100))
-    a1.plot([0, 500], [0, 500], color=GREY, lw=0.8, ls=(0, (1, 2)), label='added delay alone')
-    a2.axhline(1.5, color=GREY, lw=0.8, ls='--'); a2.set_ylim(0, 1.75)
-    a2.text(0, 1.53, 'force limit', fontsize=FS_TEXT, color=GREY, ha='left', va='bottom')
-    h, l = a1.get_legend_handles_labels()
-    fig.legend(h, l, loc='upper center', ncol=4, frameon=False, fontsize=FS_TEXT,
-               bbox_to_anchor=(0.5, 1.0))
-    fig.tight_layout(rect=(0, 0, 1, LEGEND_TOP))
-    for ext in ('pdf', 'png'):                 # not ft.save: it would redo the layout
-        fig.savefig(os.path.join(a.out, f'delay_R1_effect.{ext}'))
-    plt.close(fig)
+        ax.set_xlabel('injected delay, each direction [ms]'); ax.grid(axis='x', visible=False)
+    a2.axhline(1.5, color=GREY, lw=1, ls='--'); a2.set_ylim(0, 1.75)
+    a2.text(-0.4, 1.53, 'Touch force limit (commanded)', fontsize=FS_TEXT - 1, color=GREY)
+    ft.save(fig, a.out, 'delay_R1_effect')
 
     # R2: back-and-forth motion, 0 / 100 / 250 / 500 ms each way
     fig, axs = plt.subplots(2, 2, figsize=FIGSIZE['R2'])

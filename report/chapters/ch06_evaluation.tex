@@ -246,8 +246,8 @@ feels like a damper. With \SI{250}{\milli\second} each way, $T \approx \SI{0.54}
 \SI{5}{\centi\metre\per\second} the stylus is \SI{27}{\milli\metre} ahead of the robot position it
 receives: the spring alone asks for about \SI{2.4}{\newton}, more than the force limit.
 
-With the delay in one direction only (\cref{tab:delay-oneway}, \cref{fig:delay-effect}) the two
-directions have different effects. A forward delay sets the robot lag and the tracking error, as in \cref{tab:delay}; at
+With the delay in one direction only (\cref{tab:delay-oneway}) the two directions have different
+effects. A forward delay sets the robot lag and the tracking error, as in \cref{tab:delay}; at
 \SI{100}{\milli\second} the error was larger than with the delay in both directions, 11.2
 against \SI{6.0}{\milli\metre}, because the stylus moved faster in that recording, 0.08 against
 \SI{0.05}{\metre\per\second} RMS. A
@@ -299,8 +299,7 @@ the robot oscillated at any delay, up to \SI{500}{\milli\second} each way or in 
   \centering
   \includegraphics[width=\linewidth]{delay_R1_effect.pdf}
   \caption{Effect of the injected delay on the robot lag, on the tracking error and on the drag
-    felt on the stylus, with the same delay in both directions and with the delay in one direction
-    only (the values of \cref{tab:delay,tab:delay-oneway}). Dotted grey: the added delay alone.}
+    felt on the stylus.}
   \label{fig:delay-effect}
 \end{figure}
 
