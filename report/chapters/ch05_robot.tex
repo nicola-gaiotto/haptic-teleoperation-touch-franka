@@ -110,8 +110,10 @@ In the first version \code{franka\_teleop} tracked the target with a proportiona
 $v = k_p (p^\ast - p_f)$, limited in speed. In the first Touch $\rightarrow$ FR3 test, with $k_p = \SI{3}{\per\second}$ and a speed limit of 2 or
 \SI{5}{\centi\metre\per\second}, the target followed the stylus with a constant offset (standard
 deviation at most \SI{0.12}{\milli\metre}), but the robot lagged 1.1 to \SI{1.5}{\second} behind it
-with the lower limit and \SI{0.33}{\second}, the time constant $1/k_p$, with the higher one. The
-advisor and the supervisor judged this too slow for the intended use.
+with the lower limit and \SI{0.33}{\second}, the time constant $1/k_p$, with the higher one.
+On longer and faster moves the higher limit saturated too, and the robot fell several seconds
+behind (\cref{fig:latency}, top). The advisor and the supervisor judged this too slow for the
+intended use.
 
 All the causes were parameters chosen for the first safe tests (\cref{tab:delay-params}). Raising
 them, however, made the robot stop several times with the \code{libfranka} reflex
@@ -211,7 +213,7 @@ operator's hand, and the robot has to limit the force itself. \Cref{tab:approach
     \midrule
     Contact force limit with back-off & steady 9--\SI{11}{\newton} at low speed (\code{contact7}); 10--\SI{22}{\newton} on/off cycle at high gain (\code{lag9}) & dropped \\
     \code{franky} impedance motion, retargeted at \SI{50}{\hertz} & torque-discontinuity reflex after \SI{1.8}{\second} of free motion (\code{imp1}) & dropped \\
-    Internal Cartesian impedance of \code{libfranka} & no visible effect: about \SI{12000}{\newton\per\metre} measured with \SI{200}{\newton\per\metre} set (\code{imp6}) & dropped \\
+    Internal Cartesian impedance of \code{libfranka} & bin contact up to \SI{31}{\newton} and a collision reflex (\code{imp4}); no visible effect of the setting: about \SI{12000}{\newton\per\metre} measured with \SI{200}{\newton\per\metre} set (\code{imp6}) & dropped \\
     First-order admittance & steady \SI{10}{\newton} (\code{adm1}); reflex when a force spike changed the velocity at once (\code{adm2}) & replaced \\
     Second-order admittance & steady 10--\SI{13}{\newton}, no reflex (\code{adm6}, \code{speed2}, \code{cube1}) & kept \\
     \bottomrule

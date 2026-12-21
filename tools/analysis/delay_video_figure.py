@@ -67,8 +67,8 @@ def main():
     for col, (_, start, tf) in enumerate(CASES):
         ax = axs[1, col]
         lo, hi = ax.get_ylim()
-        ax.text(tf - start + 0.08, hi - 0.08 * (hi - lo), 'frame above', fontsize=FS_NOTE,
-                color='#888888')
+        ax.text(tf - start + 0.08, lo + 0.04 * (hi - lo), 'frame above', fontsize=FS_NOTE,
+                color='#888888', va='bottom')
     fig.tight_layout()
     ft.save(fig, a.out, 'delay_R3_video')
 

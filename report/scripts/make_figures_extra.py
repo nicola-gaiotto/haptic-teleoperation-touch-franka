@@ -28,13 +28,13 @@ def fig_hand_push(root, out, name='adm6_1557', windows=((93.0, 96.5), (97.2, 101
         ax.plot(np.abs(dz), np.abs(fz), '.', ms=1.5, color=c, alpha=0.6, label=lab)
     x = np.linspace(0, 35, 2)
     ax.plot(x, db + K * x / 1000, '--', color=GREY, lw=0.9,
-            label=f'model: {db:.0f} N + {K:.0f} N/m $\\cdot$ d')
+            label=f'model: {db:.0f} N + {K:.0f} N/m $\\times\\, |\\Delta z|$')
     ax.text(34.5, 0.5, 'loading above, unloading below:\nthe gap is the admittance damping', ha='right',
             fontsize=6.5, color='#555555')
     ax.set_xlabel('robot displacement $|\\Delta z|$ [mm]')
     ax.set_ylabel('hand force $|F_z|$ [N]')
     ax.set_xlim(0, 35)
-    ax.set_ylim(0, 20)
+    ax.set_ylim(0, 22)
     ax.legend(frameon=False, loc='upper left')
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'hand_push.pdf'))

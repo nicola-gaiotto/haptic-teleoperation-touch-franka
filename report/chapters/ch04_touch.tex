@@ -77,22 +77,22 @@ diagnosis.
 \begin{figure}[htbp]
   \centering
   \begin{tikzpicture}[
-      byte/.style={draw,minimum height=0.75cm,inner sep=0pt,font=\scriptsize,align=center,fill=white},
+      byte/.style={draw,minimum height=0.9cm,inner sep=0pt,font=\scriptsize,align=center,fill=white},
       idx/.style={font=\tiny,gray}]
-    \def\u{0.55}
-    \node[anchor=west,font=\small\bfseries] at (0,1.0) {Report 10, PC $\rightarrow$ Touch (12 bytes; every \SI{2}{\milli\second} from the vendor library)};
+    \def\u{0.8}
+    \node[anchor=west,font=\small\bfseries] at (0,1.25) {Report 10, PC $\rightarrow$ Touch (12 bytes; every \SI{2}{\milli\second} from the vendor library)};
     \foreach \x/\w/\t/\c in {0/1/ID\\0x0a/gray!15, 1/4/command counter\\uint32/white,
         5/2/motor 0\\uint16/blue!10, 7/2/motor 1\\uint16/blue!10, 9/2/motor 2\\uint16/blue!10,
         11/1/0x03/gray!15}{
       \node[byte,fill=\c,minimum width=\w*\u cm,anchor=south west] at (\x*\u,0) {\t};
       \node[idx,anchor=south west] at (\x*\u,-0.32) {\x};
     }
-    \node[anchor=west,font=\small\bfseries] at (0,-1.1) {Report 11, Touch $\rightarrow$ PC (35 bytes)};
-    \foreach \x/\w/\t/\c in {0/1/ID/gray!15, 1/4/device counter/white, 5/4/echo of PC counter/white,
-        9/6/enc0--enc2 (arm)\\3 $\times$ int16/orange!15, 15/6/enc3--enc5 (gimbal)\\3 $\times$ int16/orange!8,
-        21/2/status/white, 23/2/btn 1/green!15, 25/2/btn 2/green!15, 27/8/status values/white}{
-      \node[byte,fill=\c,minimum width=\w*0.42 cm,anchor=south west] at (\x*0.42,-2.1) {\t};
-      \node[idx,anchor=south west] at (\x*0.42,-2.42) {\x};
+    \node[anchor=west,font=\small\bfseries] at (0,-1.2) {Report 11, Touch $\rightarrow$ PC (35 bytes)};
+    \foreach \x/\w/\t/\c in {0/1/ID/gray!15, 1/4/device\\counter\\uint32/white, 5/4/echo of\\PC counter\\uint32/white,
+        9/6/enc0--enc2\\(arm)\\3 $\times$ int16/orange!15, 15/6/enc3--enc5\\(gimbal)\\3 $\times$ int16/orange!8,
+        21/2/status/white, 23/2/btn~1/green!15, 25/2/btn~2/green!15, 27/8/status values/white}{
+      \node[byte,fill=\c,font=\tiny,minimum width=\w*0.45 cm,anchor=south west] at (\x*0.45,-2.3) {\t};
+      \node[idx,anchor=south west] at (\x*0.45,-2.62) {\x};
     }
   \end{tikzpicture}
   \caption{The two periodic HID reports of the Touch (byte offsets below each field, little
@@ -113,11 +113,12 @@ means that a slow subscriber cannot delay the motor commands.
   \centering
   \begin{tikzpicture}[
       blk/.style={draw,rounded corners=2pt,align=left,font=\small,fill=gray!6,inner sep=5pt,text width=4.6cm},
+      wide/.style={text width=5.5cm},
       hw/.style={draw,rounded corners=2pt,align=center,font=\small,fill=blue!6,minimum height=1cm,minimum width=2.0cm},
       lbl/.style={font=\scriptsize\ttfamily,align=left},
       >={Stealth[length=2mm]}]
     \node[hw] (touch) {Touch};
-    \node[blk,right=1.2cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
+    \node[blk,wide,right=0.9cm of touch] (ctl) {\textbf{Control thread} ($\approx$\SI{250}{\hertz})\\
       exchange report 10 / 11\\
       mode: \code{position}, \code{float}, \code{force}\\
       gravity and friction feed-forward\\
