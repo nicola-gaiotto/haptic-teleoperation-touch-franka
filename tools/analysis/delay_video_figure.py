@@ -25,6 +25,10 @@ plt = ft.plt
 ft.TOPICS = ('/franka/pose', '/touch_to_franka/target_local', '/touch/buttons')
 BLUE, ORANGE = '#0072B2', '#E69F00'
 CASES = (('No added delay', 45.0, 48.5), ('250 ms each way', 86.0, 89.6))   # title, start, frame [s]
+FIGSIZE = (10, 6.2)                       # [in]; the report script prints it at the text width
+FS_TITLE, FS_LEGEND, FS_NOTE = 11, 9, 8
+HEIGHT_RATIOS = (1.1, 1)                  # video frames, positions
+STYLUS, ROBOT = ORANGE, BLUE
 
 
 def frame(video, t):
@@ -43,25 +47,28 @@ def main():
     d = ft.read_bag(a.bag)
     t0 = d['/touch/buttons'][0, 0]
     tl, p = d['/touch_to_franka/target_local'], d['/franka/pose']
-    fig, axs = plt.subplots(2, 2, figsize=(10, 6.2), gridspec_kw=dict(height_ratios=[1.1, 1]))
+    fig, axs = plt.subplots(2, 2, figsize=FIGSIZE, gridspec_kw=dict(height_ratios=HEIGHT_RATIOS))
     for col, (title, start, tf) in enumerate(CASES):
         img = frame(a.video, tf - a.offset)
         axs[0, col].imshow(img)
         axs[0, col].set_axis_off()
-        axs[0, col].set_title(title, loc='left', fontsize=11)
+        axs[0, col].set_title(title, loc='left', fontsize=FS_TITLE)
         ms = (tl[:, 0] - t0 >= start) & (tl[:, 0] - t0 <= start + 6)
         mr = (p[:, 0] - t0 >= start) & (p[:, 0] - t0 <= start + 6)
         x0 = np.median(p[mr, 1])
         ax = axs[1, col]
-        ax.plot(tl[ms, 0] - t0 - start, (tl[ms, 1] - x0) * 100, color=ORANGE, label='stylus (target)')
-        ax.plot(p[mr, 0] - t0 - start, (p[mr, 1] - x0) * 100, color=BLUE, label='robot')
+        ax.plot(tl[ms, 0] - t0 - start, (tl[ms, 1] - x0) * 100, color=STYLUS, label='stylus (target)')
+        ax.plot(p[mr, 0] - t0 - start, (p[mr, 1] - x0) * 100, color=ROBOT, label='robot')
         ax.axvline(tf - start, color='#888888', lw=1, ls='--')
         ax.set_xlabel('time [s]')
         if col == 0:
             ax.set_ylabel('left-right position [cm]')
-            ax.legend(frameon=False, fontsize=9)
-    axs[1, 1].text(CASES[1][2] - CASES[1][1] + 0.08, axs[1, 1].get_ylim()[1] * 0.85, 'frame above',
-                   fontsize=8, color='#888888')
+            ax.legend(frameon=False, fontsize=FS_LEGEND)
+    for col, (_, start, tf) in enumerate(CASES):
+        ax = axs[1, col]
+        lo, hi = ax.get_ylim()
+        ax.text(tf - start + 0.08, hi - 0.08 * (hi - lo), 'frame above', fontsize=FS_NOTE,
+                color='#888888')
     fig.tight_layout()
     ft.save(fig, a.out, 'delay_R3_video')
 

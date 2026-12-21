@@ -123,7 +123,9 @@ dead band. \Cref{fig:hand-push} shows this in \code{adm6}, with the same $K$ and
 final configuration, while the operator held the clutch and kept the stylus still. In the tests of
 \cref{tab:push} the clutch was latched with a double click and the stylus was left free, so the
 coupling of \cref{eq:pp} pulled it along (\cref{fig:hand-push-video}). In most pushes the stylus
-followed more than \SI{90}{\percent} of the robot motion.
+followed more than \SI{90}{\percent} of the robot motion. These tests ran with the contact damping
+at 300 and without the velocity feed-forward: with the final values a push is met by the contact
+damping of 2000, the robot yields only slowly and the force can reach the collision threshold.
 
 \begin{table}[htbp]
   \centering\small
@@ -230,21 +232,29 @@ was the forward delay plus 40 to \SI{50}{\milli\second}, and the tracking error 
 position with the target over the free-motion segments of a recording. Without added delay it
 gives \SI{40}{\milli\second}, against the \SI{60}{\milli\second} of \cref{sec:eval-tracking},
 which comes from another recording and from the velocity cross-correlation, so only the growth
-with the delay is compared here. The operator feels the delay as a drag on the stylus, which grows with
-the delay. From \SI{200}{\milli\second} each way the drag stays at the force limit, so the
-stylus force no longer tells the operator much about the robot.
+with the delay is compared here.
+
+The operator feels the delay as a drag on the stylus, which grows with the delay; from
+\SI{200}{\milli\second} each way it stays at the force limit, so the stylus force no longer tells
+the operator much about the robot. The drag comes from the coupling of \cref{eq:pp}: the force
+pulls the stylus towards a robot position that is old by the whole round trip, the forward and
+backward delays plus the delay of the system. Moving the stylus at a speed $v$ with a round trip
+$T$ gives a force of about $K_h v T$ against the motion (less the dead band), so the coupling
+feels like a damper. With \SI{250}{\milli\second} each way, $T \approx \SI{0.54}{\second}$, and at
+\SI{5}{\centi\metre\per\second} the stylus is \SI{27}{\milli\metre} ahead of the robot position it
+receives: the spring alone asks for about \SI{2.4}{\newton}, more than the force limit.
 
 With the delay in one direction only (\cref{tab:delay-oneway}) the two directions have different
 effects. A forward delay sets the robot lag and the tracking error, as in \cref{tab:delay}. A
 backward delay leaves the robot as fast as without delay, 40 to \SI{50}{\milli\second} behind
 the stylus with an error of 3 to \SI{4}{\milli\metre} RMS, but the drag on the stylus grows
-nearly as much as with a forward delay of the same size, because the force uses the stylus
-position minus the delayed robot position. At \SI{500}{\milli\second} in either direction the
-drag is at the force limit.
+nearly as much as with a forward delay of the same size, since both lengthen the round trip. At
+\SI{500}{\milli\second} in either direction the drag is at the force limit.
+
 Contacts with the bin peaked at 9 to \SI{17}{\newton} at every delay, with one peak of
-\SI{22}{\newton} at \SI{500}{\milli\second} each way, because the contact is handled by the admittance on
-the robot, which is local and not delayed. In normal use neither the stylus nor the robot
-oscillated at any delay, up to \SI{500}{\milli\second} each way or in one direction.
+\SI{22}{\newton} at \SI{500}{\milli\second} each way, because the contact is handled by the
+admittance on the robot, which is local and not delayed. In normal use neither the stylus nor
+the robot oscillated at any delay, up to \SI{500}{\milli\second} each way or in one direction.
 
 \begin{table}[htbp]
   \centering\small
@@ -298,6 +308,22 @@ oscillated at any delay, up to \SI{500}{\milli\second} each way or in one direct
 \end{figure}
 
 \Cref{fig:delay-tracking} shows the lag growing with the delay during back-and-forth motion.
+
+The supervisor also tried the system with the delay and asked for a video of it, which was
+filmed while the topics were recorded (\code{video\_dly250}). \Cref{fig:delay-video} pairs a frame of
+the video with the motion of the stylus and of the robot over the same seconds: without added
+delay the two curves overlap, with \SI{250}{\milli\second} each way the robot follows about
+\SI{0.3}{\second} later, as in \cref{tab:delay}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{delay_R3_video.pdf}
+  \caption{Frames of a video of the teleoperation, without added delay and with
+    \SI{250}{\milli\second} each way, and the left-right position of the stylus target and of the
+    robot over \SI{6}{\second} around each frame (dashed line). The video and the recording were
+    aligned by matching the robot motion in the video with the recorded robot speed.}
+  \label{fig:delay-video}
+\end{figure}
 
 The release test checks the coupling with nobody holding the stylus, which in normal use the
 clutch prevents: the clutch was latched, the stylus pushed 5--\SI{7}{\centi\metre} by hand and let

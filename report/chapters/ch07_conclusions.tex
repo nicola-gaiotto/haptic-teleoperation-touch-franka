@@ -56,7 +56,9 @@ Five extensions would take the system further.
         motors.
   \item \emph{Delay.} A passivity-based coupling, such as wave variables or time-domain
         passivity \citep{hokayem2006}, is the usual way to keep the coupling stable under delay
-        without lowering its stiffness.
+        without lowering its stiffness. The delays injected here were constant; a real network
+        also has a varying delay and lost packets, which a next study could add to the same
+        coupling node.
 \end{itemize}
 
 \section{Conclusions}
@@ -68,5 +70,6 @@ system the robot follows the stylus 60 to \SI{70}{\milli\second} behind; with th
 up to \SI{0.2}{\metre\per\second} the tracking error is \SI{5.2}{\milli\metre} RMS. Contacts with a
 bin and a rigid cube stay steady at 10 to \SI{13}{\newton} with up to about \SI{1.3}{\newton} on the
 stylus, and the stylus follows the robot when the robot is pushed by hand. With up to \SI{500}{\milli\second} of
-delay added in each direction the system stayed stable in normal use, with the robot lag growing
-by the added delay.
+delay added in each direction the system stayed stable in normal use. The delay towards the robot
+sets how late the robot follows, while the delay back to the Touch leaves the robot as fast as
+before and is felt as a drag on the stylus.
