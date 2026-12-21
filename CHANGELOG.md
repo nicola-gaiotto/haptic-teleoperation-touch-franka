@@ -3,7 +3,7 @@
 All notable milestones of the project. The newest entry is at the top.
 Format: `## [version] - date` followed by what was added, changed or fixed.
 
-## [1.1.0] - 2026-12-17 - Time-delay study, lab start script, report
+## [1.1.0] - 2026-12-18 - Time-delay study, lab start script, report
 ### Added
 - report/: project report and user manual in LaTeX (Part I report, Part II user manual,
   appendices with the parameters, the work log and the USB protocol). The GitHub Actions
@@ -19,7 +19,9 @@ Format: `## [version] - date` followed by what was added, changed or fixed.
 - docs/10, "Time delay": delay study up to 500 ms each way (labs 2026-12-15 and 2026-12-17).
   In normal use, stylus held, no oscillation at any delay; robot lag = forward delay + 40–50 ms;
   tracking error 5 → 35 mm RMS; contact peaks with the bin 9–17 N at every delay. Delay in one direction only at 100, 250
-  and 500 ms (lab 2026-12-18): the forward delay sets the robot lag, the backward delay the drag. Figures R1
+  and 500 ms (lab 2026-12-18): the forward delay sets the robot lag, the backward delay the drag.
+  Video clip (GIF and MP4) of the teleoperation with 250 ms each way and figure delay_R3_video
+  (video frames with the stylus and robot positions; tools/analysis/delay_video_figure.py). Figures R1
   (lag, error and drag against the delay), R2 (tracking at 0, 100, 250 and 500 ms) and R6
   (free stylus after a release) from `tools/analysis/delay_figures.py`.
 - tools/lab/start_session.sh: opens the five lab terminals with the right environment

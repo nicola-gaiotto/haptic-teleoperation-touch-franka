@@ -260,6 +260,14 @@ Delay in one direction only (2026-12-15 and 2026-12-18, same protocol):
 
 ![Tracking at four delays](media/delay_R2_tracking_example.png)
 
+Video of the teleoperation (2026-12-18, recording `video_dly250`): first without added
+delay, then with 250 ms each way; the robot follows the hand about 0.3 s later
+([MP4](media/delay_demo_250ms.mp4)).
+
+![Teleoperation with 250 ms delay each way](media/delay_demo_250ms.gif)
+
+![Video frames and positions](media/delay_R3_video.png)
+
 Release test with the free stylus: clutch latched, stylus pushed 5–7 cm by hand and let go,
 so that nobody holds it. In normal use the clutch is released before the stylus is let go, so
 this does not happen. How much delay the free stylus tolerates depends on the stiffness of the
@@ -291,7 +299,8 @@ and slows down.
 
 ![Oscillation against the delay](media/delay_R6_oscillation_vs_delay.png)
 
-Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`.
+Figures and numbers: `tools/analysis/delay_figures.py <dir with the dly_* and rel_* bags of both days> <out_dir>`;
+video figure: `tools/analysis/delay_video_figure.py <video.mp4> <video_dly250 bag> <out_dir>`.
 
 ## Future work
 
