@@ -1,0 +1,99 @@
+% Project report: haptic teleoperation of a Franka Research 3 with a 3D Systems Touch over ROS 2
+% Build: latexmk -pdf main.tex   (or upload the report/ folder to Overleaf, compiler pdfLaTeX)
+\documentclass[11pt,a4paper,oneside]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,longtable}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}} % ragged-right paragraph column
+\usepackage{siunitx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,automata,decorations.pathreplacing,angles,quotes,backgrounds}
+\usepackage{tcolorbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+\usepackage{titlesec}
+
+\graphicspath{{figures/}}
+\sisetup{range-phrase=--,range-units=single,per-mode=symbol}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+        framerule=0.3pt,rulecolor=\color{gray!60},backgroundcolor=\color{gray!5}}
+% Chapter headings in the style of a thesis: number and title on one line.
+\titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\thechapter}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+
+% ---------------------------------------------------------------- project macros
+% \code / \topic: typewriter text that may break after an underscore
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\newcommand{\code}[1]{{\let\_\codeus\ttfamily #1}}
+\newcommand{\topic}[1]{{\let\_\codeus\ttfamily #1}}
+\setlength{\emergencystretch}{2em}
+% A statement that no measurement supports.
+\newcommand{\hypothesis}[1]{\textit{Hypothesis: #1}}
+% Material still to be produced (photo, screenshot, measurement). None may be left at submission.
+\newtcolorbox{placeholderbox}{colback=orange!8,colframe=orange!70!black,boxrule=0.5pt,
+  arc=1pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+\newcommand{\placeholder}[1]{\begin{placeholderbox}\textbf{TO DO:} #1\end{placeholderbox}}
+% A figure slot for a photo or screenshot that has not been taken yet.
+\newcommand{\photoslot}[2]{%
+  \fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\color{orange!70!black}%
+  \textbf{Photo / screenshot to add}\\[2pt] #2}}}
+% A label with an arrow on a photo, inside a scope whose axes span the image (0..1):
+% \photolabel[node options]{(text position)}{(arrow target)}{text}
+\newcommand{\photolabel}[4][]{%
+  \draw[white,line width=2.2pt] #2 -- #3;
+  \draw[black,line width=0.8pt,-{Stealth[length=4pt,width=3pt]}] #2 -- #3;
+  \node[fill=white,draw=black!50,rounded corners=1.5pt,inner sep=2pt,font=\footnotesize,#1]
+    at #2 {#4};}
+
+\newcommand{\Fext}{F_{\mathrm{ext}}}
+
+\begin{document}
+
+\pagenumbering{Alph}
+\input{chapters/titlepage}
+
+\pagenumbering{roman}
+\input{chapters/abstract}
+\tableofcontents
+\input{chapters/abbreviations}
+\clearpage
+\pagenumbering{arabic}
+
+\part{Project report}\label{part:report}
+\input{chapters/ch01_introduction}
+\input{chapters/ch02_background}
+\input{chapters/ch03_system}
+\input{chapters/ch04_touch}
+\input{chapters/ch05_robot}
+\input{chapters/ch06_evaluation}
+\input{chapters/ch07_conclusions}
+
+\bibliographystyle{IEEEtranN}
+\bibliography{references}
+
+\part{User manual}\label{part:manual}
+\input{chapters/ch08_setup}
+\input{chapters/ch09_operation}
+\input{chapters/ch10_troubleshooting}
+
+\appendix
+\input{chapters/appA_parameters}
+\input{chapters/appB_work_log}
+\input{chapters/appC_usb_protocol}
+
+\end{document}

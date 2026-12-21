@@ -1,0 +1,282 @@
+\chapter{Teleoperation of the Franka Research 3}\label{ch:robot}
+
+This chapter describes the robot side of the system and the coupling between the two devices:
+how the FR3 is commanded, how the stylus motion becomes a robot target, how the delay was
+reduced, how forces are sent back to the operator, and how the robot behaves in contact. The
+measurements on the final system are in \cref{ch:eval}.
+
+\section{Robot interface}\label{sec:robot-interface}
+\code{franky} \citep{franky} talks to the robot through the Franka Control Interface (FCI) and
+does not use ROS. The node \code{franka\_teleop} is the bridge: it receives either a velocity on
+\topic{/franka/cmd\_vel} (from the keyboard) or a Cartesian target on \topic{/franka/target} (from
+the Touch), and at every tick of a timer it starts a short \code{franky} Cartesian velocity motion
+that replaces the previous one. When the commands stop, no new motion is started and the robot
+decelerates to rest by itself. Only the linear velocity is commanded; the gripper keeps pointing
+down. The node publishes the end-effector pose, its own state and the external force estimated
+by the robot.
+
+The node starts disabled and moves the robot only after a message on \topic{/franka/enable}.
+Any robot error disables it, and it recovers only through an explicit service call, never by
+itself. A speed limit, the \code{franky} dynamics factor (a fraction of the joint velocity,
+acceleration and jerk limits of the FR3) and the collision thresholds of the robot complete the
+safety layer.
+
+The node was first tested in the \code{franky-sim} simulator and then on the real
+FR3, with the keyboard. A velocity of \SI{1}{\centi\metre\per\second} held for
+\SI{1}{\second} along each base axis moved the robot by 0.94 to \SI{1.00}{\centi\metre} in the
+commanded direction, which gave the base axes of \cref{sec:frames}. In the same session the
+robot started \SI{0.63}{\metre} from its base; after the operator had moved it \SI{10}{\centi\metre}
+to the right and \SI{9}{\centi\metre} up, it refused the next command with \code{cannot start at
+singular pose}. \hypothesis{the arm was close to full extension.} Since then the node can first
+move the robot, slowly in joint space, to the Franka ``ready'' pose, with the end effector at
+$(0.307, 0.000, 0.487)$\,m, and every session starts from there.
+
+\section{From the stylus to the robot}\label{sec:mapping}
+The node \code{touch\_to\_franka} reads the stylus position $p_t$ and the robot position $p_f$
+and computes the target
+\begin{equation}
+  p^\ast = p_{f,0} + s\,(p_t - p_{t,0}),
+  \label{eq:mapping}
+\end{equation}
+where $p_{t,0}$ and $p_{f,0}$ are the two positions stored when the clutch is engaged and $s$ is
+a scale factor, kept at 1. Because both positions are stored at the same instant, the robot does
+not jump at engagement, wherever the stylus and the robot are. The frames have the same
+orientation (\cref{sec:frames}), so no rotation is needed. The target is published at
+\SI{100}{\hertz}.
+
+\subsection{Clutch}\label{sec:clutch}
+The stylus covers a much smaller volume than the arm (\cref{fig:kin-workspace}), so the operator
+works with a clutch: while it is engaged the robot follows the stylus; while it is released the
+robot stays still and the stylus can be moved back. \Cref{fig:clutch} shows its states. An
+engagement is refused if the last stylus or robot position is too old, and an engaged clutch is
+released automatically when the stylus position stops arriving for \SI{0.1}{\second}, when the
+robot reports an error or when it is disabled. Every release also sends one zero velocity, which
+replaces the last target in \code{franka\_teleop}, so the robot does not move on to a target that
+is no longer wanted.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      >={Stealth[length=2mm]}, node distance=3.9cm,
+      state/.style={draw,rounded corners=3pt,minimum width=2.2cm,minimum height=0.95cm,
+                    align=center,font=\small,fill=gray!6},
+      lbl/.style={font=\scriptsize,align=center}]
+    \node[state] (rel) {Released};
+    \node[state, left=of rel]  (eng) {Engaged};
+    \node[state, right=of rel] (lat) {Latched};
+    \draw[->] ([yshift=2.5mm]rel.west) -- node[lbl,above]{button 1 pressed\\(pose data fresh)} ([yshift=2.5mm]eng.east);
+    \draw[->] ([yshift=-2.5mm]eng.east) -- node[lbl,below]{button 1 released} ([yshift=-2.5mm]rel.west);
+    \draw[->] ([yshift=2.5mm]rel.east) -- node[lbl,above]{second press $\le$ \SI{0.3}{\second}\\after a short click} ([yshift=2.5mm]lat.west);
+    \draw[->] ([yshift=-2.5mm]lat.west) -- node[lbl,below]{next press} ([yshift=-2.5mm]rel.east);
+    \draw[->,dashed,red!60!black] (eng.south) to[out=-60,in=-150] ([xshift=-4mm]rel.south);
+    \draw[->,dashed,red!60!black] (lat.south) to[out=-120,in=-30] ([xshift=4mm]rel.south);
+    \node[lbl,text=red!60!black,below=1.15cm of rel] {no \topic{/touch/pose} for \SI{0.1}{\second},
+      robot error or robot disabled};
+  \end{tikzpicture}
+  \caption{States of the clutch. The dashed transitions are automatic releases. Every
+    transition to Released sends one zero velocity to the robot.}
+  \label{fig:clutch}
+\end{figure}
+
+\subsection{Stylus buttons and gripper}\label{sec:buttons}
+In the first tests the clutch was a ROS topic set from a terminal, which needed a free hand on
+the keyboard and did not stop the robot when the operator let go of the stylus. The two stylus
+buttons were not decoded by the driver, so a script recorded the USB reports while each button
+was pressed: they are bit~0 of bytes 23 and 25 of report~11, and the driver now publishes them.
+Button~1, the dark one nearer the gimbal, is the clutch and must be held while moving, so that the robot stops as
+soon as the operator lets go, as in the system of Omarali et al.\ \citep{omarali2019}. Button~2
+toggles the gripper: \code{franka\_teleop} grasps with a target width of zero and a wide
+tolerance, so that any object narrower than the opening is accepted. For the bilateral tests,
+where the stylus is left free while the robot is pushed by hand, a double click on button~1
+latches the clutch until the next press (\cref{fig:clutch}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \node[anchor=south west,inner sep=0] (img) at (0,0)
+      {\includegraphics[height=6cm]{photos/stylus_buttons.jpg}};
+    \begin{scope}[x={(img.south east)},y={(img.north west)}]
+      \photolabel[anchor=west]{(1.06,0.70)}{(0.40,0.62)}{button~1: clutch}
+      \photolabel[anchor=west]{(1.06,0.50)}{(0.40,0.565)}{button~2: gripper}
+    \end{scope}
+  \end{tikzpicture}
+  \caption{The stylus buttons. Button~1, the dark one, is the clutch;
+    button~2 opens and closes the gripper.}
+  \label{fig:stylus-buttons}
+\end{figure}
+
+\section{Reducing the delay}\label{sec:delay}
+In the first version \code{franka\_teleop} tracked the target with a proportional velocity loop,
+$v = k_p (p^\ast - p_f)$, limited in speed. In the first Touch $\rightarrow$ FR3 test, with $k_p = \SI{3}{\per\second}$ and a speed limit of 2 or
+\SI{5}{\centi\metre\per\second}, the target followed the stylus with a constant offset (standard
+deviation at most \SI{0.12}{\milli\metre}), but the robot lagged 1.1 to \SI{1.5}{\second} behind it
+with the lower limit and \SI{0.33}{\second}, the time constant $1/k_p$, with the higher one. The
+advisor and the supervisor judged this too slow for the intended use.
+
+All the causes were parameters chosen for the first safe tests (\cref{tab:delay-params}). Raising
+them, however, made the robot stop several times with the \code{libfranka} reflex
+\code{cartesian\_motion\_generator\_joint\_velocity\_discontinuity}, which the robot raises when
+the commanded motion would need a jump in joint velocity or acceleration. The circumstances
+measured were a velocity step when the robot was enabled with the clutch still engaged, a
+velocity step when a safety limit cut the command, and an arm almost fully extended after the
+workspace had drifted. A limit on the change of the commanded velocity, applied after all other
+limits, and starting every session from the ready pose removed these cases. With the settings of
+\cref{tab:delay-params}, the robot ran for \SI{90}{\second} without a reflex at up to
+\SI{0.47}{\metre\per\second}, \SI{0.07}{\second} behind the stylus (recordings \code{lag4},
+\code{lag7}, \cref{fig:latency}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Parameters of \code{franka\_teleop} that set the delay.}
+  \label{tab:delay-params}
+  \begin{tabular}{@{}lccl@{}}
+    \toprule
+    Parameter & First tests & After tuning & Effect \\
+    \midrule
+    Gain $k_p$ & \SI{3}{\per\second} & \SI{15}{\per\second} & time constant 0.33 $\rightarrow$ \SI{0.07}{\second} \\
+    Speed limit & 0.02--\SI{0.05}{\metre\per\second} & \SI{0.5}{\metre\per\second} & long moves no longer saturated \\
+    Dynamics factor & 0.05 & 0.15 & joint limits used by \code{franky} \\
+    Command rate & \SI{20}{\hertz} & \SI{50}{\hertz} & \\
+    Robot pose rate & 10--\SI{20}{\hertz} & \SI{100}{\hertz} & needed by the force feedback \\
+    Acceleration limit & -- & \SI{2}{\metre\per\second\squared} & no velocity steps \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{teleop_latency.pdf}
+  \caption{Robot $x$ position and target from the stylus before (top, $k_p = 3$, speed limit
+    \SI{5}{\centi\metre\per\second}) and after the tuning of \cref{tab:delay-params} (bottom).}
+  \label{fig:latency}
+\end{figure}
+
+The contact handling of \cref{sec:admittance} later added its own delay, 100 to
+\SI{150}{\milli\second}, which a velocity feed-forward brought back to 60--\SI{70}{\milli\second}
+(\cref{sec:eval-tracking}).
+
+\section{Force feedback to the operator}\label{sec:force-feedback}
+To render forces, the driver runs in \code{force} mode (\cref{sec:force-mode}) and
+\code{touch\_to\_franka} computes the force on the stylus. Two schemes were tried.
+
+\paragraph{Direct force reflection.} The FR3 estimates the external force at the end effector
+from its joint torque sensors. The first scheme sent this estimate, scaled down and with a dead
+band, to the stylus. The directions were right, and a contact with a rigid
+cube was felt on the stylus without oscillation once a dead band of \SI{2}{\newton} and damping on
+the stylus were added. Two problems remained. The estimate is not zero in free motion: it changes
+with the pose by 3--\SI{4}{\newton} and reached 11--\SI{25}{\newton} without any contact during
+the fast motion made possible by the tuning above. And with a small dead band the loop through
+the operator's hand oscillated at about \SI{1}{\hertz}.
+
+\paragraph{Position--position coupling.} The final scheme does not use the force estimate on the
+master side. The force on the stylus is a spring and a damper on the error between the robot
+position and the target from the stylus, as in Pagliara et al.\ \citep{pagliara2025},
+\begin{equation}
+  F_t = K_h\,\delta(e) + D_h\,\dot e, \qquad e = p_f - p^\ast,
+  \label{eq:pp}
+\end{equation}
+where $\delta$ removes a dead band of \SI{3}{\milli\metre}, $K_h = \SI{100}{\newton\per\metre}$,
+$D_h = \SI{1.5}{\newton\second\per\metre}$, $\dot e$ is low-pass filtered with
+$\tau = \SI{0.02}{\second}$ and the force is limited to \SI{1.5}{\newton}. In free motion the
+error is the tracking error, so the operator feels a light drag. In contact the robot stops
+while the stylus moves on, and the growing error pushes the stylus back. When the robot is
+pushed by hand, the error pulls the stylus along. A first setting with a stiffer spring and the
+force updated at \SI{50}{\hertz} made the free stylus tremble at about \SI{5}{\hertz}; updating at
+\SI{100}{\hertz} with a shorter filter reduced the tremble by a factor of three (recordings
+\code{bil2}, \code{bil3}).
+
+The maximum force on the stylus was first \SI{0.7}{\newton}, set by the command limit of 600. With
+a peak limit of 1000, a test with constant forces held by hand showed that the thermal
+protection capped the most loaded motor after 1 to \SI{2}{\second} (\code{tforce}). With the
+limits raised to 1600 for the peak and 750 for the RMS, the driver rendered the full
+\SI{1.5}{\newton} requested in contact without reaching the thermal cap (\code{tforce2}); the
+scale check of \cref{sec:force-mode} showed that this is about \SI{1.3}{\newton} at the stylus. The datasheet gives
+\SI{0.88}{\newton} continuous and \SI{3.3}{\newton} peak \citep{touchspec}.
+
+\section{Contact handling with an admittance}\label{sec:admittance}
+With the proportional loop a stylus held below the surface of an object keeps pushing the robot
+into it. On a rigid cube the force rose from 1 to \SI{30}{\newton} in half a second and the
+collision reflex of the FR3 stopped the robot; on a bin, with a force limit of
+\SI{15}{\newton} already in place, it still reached 22 to \SI{30}{\newton} at high gain
+(\code{lag8}). Since the Touch cannot render more than about \SI{1.3}{\newton}, it cannot stop the
+operator's hand, and the robot has to limit the force itself. \Cref{tab:approaches} lists what was tried.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Approaches tried for contact with rigid objects.}
+  \label{tab:approaches}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Approach & Result (recording) & Outcome \\
+    \midrule
+    Contact force limit with back-off & steady 9--\SI{11}{\newton} at low speed (\code{contact7}); 10--\SI{22}{\newton} on/off cycle at high gain (\code{lag9}) & dropped \\
+    \code{franky} impedance motion, retargeted at \SI{50}{\hertz} & torque-discontinuity reflex after \SI{1.8}{\second} of free motion (\code{imp1}) & dropped \\
+    Internal Cartesian impedance of \code{libfranka} & no visible effect: about \SI{12000}{\newton\per\metre} measured with \SI{200}{\newton\per\metre} set (\code{imp6}) & dropped \\
+    First-order admittance & steady \SI{10}{\newton} (\code{adm1}); reflex when a force spike changed the velocity at once (\code{adm2}) & replaced \\
+    Second-order admittance & steady 10--\SI{13}{\newton}, no reflex (\code{adm6}, \code{speed2}, \code{cube1}) & kept \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The admittance of the final system follows \cref{eq:admittance-generic}. A reference $x_r$ is
+integrated at \SI{50}{\hertz} from
+\begin{equation}
+  M\ddot x_r + D\,\dot x_r + K\,(x_r - p^\ast) = f_{\mathrm{env}} + \alpha D_0\,\dot p^\ast,
+  \label{eq:admittance}
+\end{equation}
+with $M = \SI{3}{\kilo\gram}$ and $K = \SI{400}{\newton\per\metre}$, and the robot is commanded
+$v = \dot x_r + k_t (x_r - p_f)$ with $k_t = \SI{2}{\per\second}$. The integration is implicit,
+and the acceleration and jerk of $x_r$ are limited, so that a short spike of the force estimate
+cannot change the commanded velocity at once. The other terms address specific problems found in
+the lab:
+\begin{itemize}
+  \item \emph{Bounded contact force.} The target is kept within \SI{2}{\centi\metre} of $x_r$, so
+        the steady contact force is at most about $K \times \SI{0.02}{\metre}$ plus the dead
+        band, about \SI{13}{\newton}, however far the stylus is pushed.
+  \item \emph{Variable damping.} $D$ is \SI{50}{\newton\second\per\metre} ($D_0$) in free motion
+        and rises to \SI{2000}{\newton\second\per\metre} as the contact force exceeds the dead
+        band by \SI{3}{\newton}. With 300 the robot bounced on the rigid cube, with force
+        peaks of about \SI{30}{\newton}.
+  \item \emph{Force estimate.} $f_{\mathrm{env}}$ is the negative of the robot's estimate minus
+        its value at enable. In free motion the estimate grows with the velocity, by about 75,
+        35 and \SI{50}{\newton\second\per\metre} along $x$, $y$ and $z$ (recording \code{adm4d}),
+        which the admittance read as a resisting force; this term is subtracted, capped at
+        \SI{3}{\newton}. The result is low-pass filtered and passed through a dead band of
+        \SI{5}{\newton}, \SI{9}{\newton} while the gripper holds an object, whose weight the
+        estimate also sees.
+  \item \emph{Velocity feed-forward.} Without the last term the robot lags $D/K$ behind the
+        stylus in free motion; with $\alpha = 1$ the damping no longer slows it down.
+  \item \emph{Soft stop.} When the clutch is released while moving, $x_r$ keeps moving with
+        damping only until it is at rest, instead of a velocity step to zero, which had caused a
+        reflex (\code{adm5}).
+\end{itemize}
+\hypothesis{the velocity-dependent part of the force estimate comes from joint friction that the
+robot model does not include.}
+
+\section{Final configuration}\label{sec:final-config}
+\Cref{tab:final-config} lists the main parameters of the final system. They are stored in one file, \code{teleop\_final.yaml}, loaded after the default
+parameter file of each node. There is no workspace limit: the advisor and the supervisor asked
+for it to be removed, and the admittance bounds the contact force while the collision reflex of
+the FR3 stays active.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Main parameters of the final configuration.}
+  \label{tab:final-config}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Part & Parameter & Value \\
+    \midrule
+    \code{franka\_teleop} & command rate, dynamics factor & \SI{50}{\hertz}, 0.15 \\
+    & speed and acceleration limits & \SI{0.5}{\metre\per\second}, \SI{2}{\metre\per\second\squared} \\
+    & admittance $M$, $K$, $D_0$, contact $D$ & \SI{3}{\kilo\gram}, \SI{400}{\newton\per\metre}, 50 and \SI{2000}{\newton\second\per\metre} \\
+    & dead band (holding an object) & \SI{5}{\newton} (\SI{9}{\newton}) \\
+    & velocity feed-forward $\alpha$, tracking gain $k_t$ & 1.0, \SI{2}{\per\second} \\
+    & gripper force & \SI{60}{\newton} \\
+    \code{touch\_to\_franka} & rate, scale & \SI{100}{\hertz}, 1 \\
+    & coupling $K_h$, $D_h$, dead band & \SI{100}{\newton\per\metre}, \SI{1.5}{\newton\second\per\metre}, \SI{3}{\milli\metre} \\
+    \code{touch\_raw\_driver} & force limit, command limit, RMS limit & \SI{1.5}{\newton}, 1600, 750 \\
+    & damping added in force mode & \SI{1.0}{\newton\second\per\metre} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

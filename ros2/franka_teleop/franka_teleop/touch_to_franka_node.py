@@ -106,7 +106,7 @@ class TouchToFranka(Node):
         # Stylus buttons (/touch/buttons from touch_raw_driver): hold one as clutch, press the
         # other to toggle the gripper (published on gripper_topic for franka_teleop).
         self.declare_parameter('buttons_enabled', False)
-        self.declare_parameter('clutch_button', 0)            # 0 = button 1, near the tip
+        self.declare_parameter('clutch_button', 0)            # 0 = button 1, the dark one nearer the gimbal
         self.declare_parameter('gripper_button', 1)
         # Double click on the clutch button latches the clutch until the next press [s]
         # (0 = off). For the bilateral demo: stylus left free, robot pushed by hand.

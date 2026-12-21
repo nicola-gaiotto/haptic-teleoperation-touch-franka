@@ -1,0 +1,199 @@
+\chapter{Keyboard teleoperation and visualisation of the Touch}\label{ch:keyboard}
+
+With the driver of \cref{ch:driver} the Touch could already reach a Cartesian target, but only
+one target at a time, typed in a terminal. The third step agreed with the supervisor was to move
+the stylus continuously with the computer keyboard, using the standard keyboard teleoperation of
+ROS~2, and to show the device in a graphical interface. The keyboard was chosen on purpose: the
+standard node publishes velocity commands, and the same interface was later used to drive the
+FR3 with the keyboard before the two devices were coupled.
+
+\section{From velocity commands to a moving target}
+The package \code{teleop\_twist\_keyboard} turns key presses into velocity commands of type
+\code{geometry\_msgs/Twist}, the message used by most mobile robots in ROS. A new node,
+\code{twist\_to\_target} (package \code{touch\_teleop}), integrates these velocities into a
+target position for the driver (\cref{fig:keyboard-graph}). The driver itself was not changed for
+this step, apart from throttling its log messages, which were written for single targets and
+would otherwise print a line for each of the 50 targets per second.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      node distance=0.9cm and 1.5cm,
+      blk/.style={draw,rounded corners=2pt,align=center,minimum height=1.0cm,minimum width=2.9cm,
+                  fill=gray!6,font=\small},
+      hw/.style={blk,fill=blue!6},
+      lbl/.style={font=\scriptsize\ttfamily,align=center},
+      >={Stealth[length=2mm]}]
+    \node[blk] (kb) {\code{teleop\_twist\_keyboard}\\\scriptsize standard ROS~2 node};
+    \node[blk, below=of kb] (db) {\code{touch\_dashboard}\\\scriptsize arrow keys};
+    \node[blk, right=1.6cm of $(kb)!0.5!(db)$] (tt) {\code{twist\_to\_target}};
+    \node[blk, right=1.7cm of tt] (drv) {\code{touch\_raw\_driver}};
+    \node[hw, right=0.8cm of drv,minimum width=1.6cm] (touch) {Touch};
+    \draw[->] (kb.east) -- node[lbl,above,sloped]{/touch/cmd\_vel} (tt.west);
+    \draw[->] (db.east) -- (tt.west);
+    \draw[->] ([yshift=2.5mm]tt.east) -- node[lbl,above]{/touch/target} ([yshift=2.5mm]drv.west);
+    \draw[<-] ([yshift=-2.5mm]tt.east) -- node[lbl,below]{/touch/pose} ([yshift=-2.5mm]drv.west);
+    \draw[<->] (drv) -- (touch);
+  \end{tikzpicture}
+  \caption{Nodes used for the keyboard teleoperation of the Touch. The control panel publishes the
+    same message as the keyboard node, so the two can be used together.}
+  \label{fig:keyboard-graph}
+\end{figure}
+
+\code{twist\_to\_target} converts the command from the ROS convention ($x$ forward, $y$ left)
+to the \code{touch\_base} frame of \cref{sec:frames} and scales it, so that the default speed of
+the keyboard node gives \SI{2.5}{\centi\metre\per\second}. At every tick of a \SI{50}{\hertz}
+timer, while commands arrive, the target $r$ is advanced and limited as
+\begin{equation}
+  r_{k+1,i} = \operatorname{clip}\bigl(\operatorname{clip}(r_{k,i} + v_i\,\Delta t,\;
+     b_i^{\min},\, b_i^{\max}),\; p_i - \ell,\; p_i + \ell\bigr)
+  \quad\text{for every axis $i$ with } v_i \neq 0,
+  \label{eq:twist-target}
+\end{equation}
+where $v$ is the commanded velocity, $b^{\min}$ and $b^{\max}$ are the corners of a workspace box,
+$p$ is the measured stylus position and $\ell$ is a lead limit. Axes that are not commanded keep
+their target. The box keeps the stylus where the motors can hold it, and the lead limit stops the
+target from running away when the arm cannot follow, for instance against a joint limit or the
+operator's hand. The parameters are listed in \cref{tab:twist-params}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Parameters of \code{twist\_to\_target} (file \code{touch\_teleop/config/teleop.yaml}).}
+  \label{tab:twist-params}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Parameter & Value & Purpose \\
+    \midrule
+    \code{linear\_scale} & \SI{0.05}{\metre\per\second} & speed per unit of the Twist command \\
+    \code{rate} & \SI{50}{\hertz} & rate of the target while moving \\
+    \code{workspace\_min} & $(-0.08, -0.06, -0.05)$\,m & lower corner of the box in \code{touch\_base} \\
+    \code{workspace\_max} & $(0.08, 0.06, 0.05)$\,m & upper corner of the box \\
+    \code{max\_lead} & \SI{0.02}{\metre} & largest distance of the target ahead of the stylus, $\ell$ \\
+    \code{cmd\_timeout} & \SI{0.55}{\second} & stop when no command has arrived for this long \\
+    \code{resync\_distance} & \SI{0.015}{\metre} & restart from the stylus only if the target is farther away \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The keyboard node sends a message only when a key is pressed or repeated by the operating
+system, and it never sends an explicit stop. The motion therefore ends when no command has
+arrived for \code{cmd\_timeout}; \SI{0.55}{\second} is just longer than the delay before the
+keyboard starts repeating a held key, so that a held key gives one continuous motion. The keys
+\texttt{i} and \texttt{,} move the stylus forward and backward, \texttt{j} and \texttt{l} left and
+right, \texttt{t} and \texttt{b} up and down, and \texttt{k} stops it at once.
+
+Two details of \cref{eq:twist-target} came from a problem seen in the first version, in which the
+stylus drifted slowly downwards while it was moved left and right. Gravity is only partly
+compensated (\cref{sec:gravity}), so the stylus sags slightly below the target. The
+first version restarted the target from the measured position after every pause and applied the
+lead limit on all axes; both pulled the vertical target down to the sagged stylus, and the error
+accumulated. In the final version the lead limit acts only on the commanded axes, and after a
+pause the target continues from where it stopped. It is restarted from the stylus only when the
+two are more than \SI{1.5}{\centi\metre} apart, which happens when the stylus was moved by hand
+with the motors off.
+
+\section{Tracking and tuning}\label{sec:keyboard-tuning}
+The tracking was measured with the script \code{teleop\_tracking\_report.py}. It records
+\topic{/touch/target}, \topic{/touch/pose} and the motor commands while the operator holds one
+key at a time, and computes for each motion the lag of the stylus behind the target along the
+direction of motion, expressed as a time, and the time the stylus needs to come within
+\SI{2}{\milli\metre} of the target after the key is released. With the first gains of the
+driver, the stylus lagged \SI{0.31}{\second} behind the target when moving right and
+\SI{1.17}{\second} when moving left, and it never came within \SI{2}{\milli\metre} of the
+target (\cref{tab:touch-tracking}).
+
+The cause was the joint friction of \cref{tab:friction}. A breakaway friction of 170--190 command
+units is of the same order as the gravity load, and the integral term took about a second to
+build it up before a joint could move. \hypothesis{the different breakaway values of joint~0
+in the two directions cause the asymmetry between left and right.} Compensating half of the measured friction with the feed-forward term $f_i$ of \cref{eq:pid},
+adding the velocity feed-forward $k_v\dot r$ and raising $k_p$ from 0.5 to 0.8 and the gravity
+gain from 0.7 to 0.85 reduced the lag to \SI{0.15}{\second} to the right and \SI{0.08}{\second}
+to the left, and the stylus was within \SI{2}{\milli\metre} of the target as soon as the key
+was released.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Keyboard teleoperation of the Touch at \SI{2.5}{\centi\metre\per\second}: tracking
+    before and after the tuning (October 2026, laptop).}
+  \label{tab:touch-tracking}
+  \begin{tabularx}{\linewidth}{@{}Xccc@{}}
+    \toprule
+    Configuration & Lag right & Lag left & Within \SI{2}{\milli\metre} after release \\
+    \midrule
+    $k_p = 0.5$, gravity gain 0.7, no feed-forward & \SI{0.31}{\second} & \SI{1.17}{\second} & never \\
+    $k_p = 0.8$, gravity gain 0.85, friction and velocity feed-forward & \SI{0.15}{\second} & \SI{0.08}{\second} & immediately \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+One limit remained. High in the workspace the second motor needs more than the command limit
+that was in force at the time (600 units, \cref{sec:touch-safety}) to hold the arm, and the stylus
+sank whatever the target. The top of the box was therefore lowered to $z = \SI{5}{\centi\metre}$,
+which still leaves a box of $16 \times 12 \times \SI{10}{\centi\metre}$.
+
+\section{Graphical interface}\label{sec:gui}
+The interface has two windows, both started by one launch file together with the driver and
+\code{twist\_to\_target}.
+
+\paragraph{Control panel.} \code{touch\_dashboard} is a small Tkinter window that shows the
+stylus position in millimetres and has buttons to switch the motors on and off, to choose between
+position and float mode and to stop. While the window has the focus, the arrow keys and
+\texttt{W}/\texttt{S} move the stylus. Unlike the keyboard node, the panel sees both the press and
+the release of a key, so the motion lasts exactly as long as the key is held. It publishes the
+same \topic{/touch/cmd\_vel} message, so it needs no code of its own in the rest of the system.
+
+\paragraph{3D view.} RViz shows a model of the Touch that moves with the real device, seen from
+the operator's side, together with the target (an orange sphere) and the workspace box. The model
+is the URDF of the package \code{omni\_description}, which comes with the ROS~2 driver used in
+\cref{ch:pose} \citep{geomagicros2}. The node \code{touch\_model\_bridge} converts the joint
+angles published by \code{touch\_raw\_driver} into the joint angles of the model with the
+formulas of that driver,
+\begin{equation}
+  \text{waist} = -q_0,\qquad \text{shoulder} = q_1,\qquad
+  \text{elbow} = q_2 - q_1 - \delta,
+  \label{eq:urdf-joints}
+\end{equation}
+plus the three gimbal angles. In the original driver $\delta = 0$. When the model was placed
+over the measured kinematics of \cref{sec:kinematics}, the gimbal centre of the model was up to
+\SI{1}{\centi\metre} away from the measured one. The URDF rotates the elbow frame by
+\SI{-1.5}{\radian} instead of $-\pi/2$; with $\delta = \pi/2 - 1.5$ and a fixed transform from
+\code{touch\_base} to the model base of $(0, 0.1684, -0.1028)$\,m with a yaw of
+\SI{180}{\degree}, the two agree within \SI{1}{\milli\metre}.
+
+Two smaller problems had to be solved for the model to be usable. The meshes have no colours,
+and some have missing or inconsistent normals, which RViz draws in black. The launch file gives
+each link a colour and writes a copy of each mesh with recomputed outward normals to a cache
+folder; the original files are not modified. All frames of the model carry the prefix
+\code{touch/} and hang below a \code{world} frame, so that the robot could later be added to
+the same scene without name clashes.
+
+\begin{figure}[htbp]
+  \centering
+  \photoslot{5.5cm}{Screenshot of RViz during keyboard teleoperation: the 3D model of the Touch,
+    the orange target sphere and the light blue workspace box.}
+  \caption{3D view of the Touch in RViz.}
+  \label{fig:rviz}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \photoslot{4cm}{Screenshot of the control panel (\code{touch\_dashboard}) next to the terminal
+    with \code{teleop\_twist\_keyboard}.}
+  \caption{Control panel of the Touch.}
+  \label{fig:dashboard}
+\end{figure}
+
+The stylus orientation in the model comes from the gimbal encoders read over USB.
+\hypothesis{the raw gimbal values have the same zero and sign as the angles of OpenHaptics, as
+assumed in \code{touch\_model\_bridge}. The kinematic calibration of \cref{sec:kinematics} only
+covered the three arm joints, and the orientation is not used anywhere else in the system.}
+
+\section{Result}
+The keyboard teleoperation and the interface were shown to the advisor on the real device and
+accepted at the end of October 2026 (repository version 0.3.0, 28 October). The stylus moves
+along each axis while a key is held, stops when it is released and stays inside the box. On
+2026-11-17 the same launch file was run on the lab PC with the same behaviour
+(\cref{sec:lab-pc}).
+
+\placeholder{Short video of the keyboard teleoperation (stylus and RViz side by side), with one
+or two frames as a figure.}

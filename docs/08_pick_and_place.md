@@ -11,8 +11,8 @@ that was constant during a 5 s baseline and changes later. On the lab Touch (3 p
 
 | Button | Byte | Bit |
 |---|---|---|
-| 1 (near the tip) | 23 | 0 |
-| 2 | 25 | 0 |
+| 1 (dark, nearer the gimbal) | 23 | 0 |
+| 2 (light grey, nearer the tip) | 25 | 0 |
 
 No other byte outside the encoders changed. `touch_raw_driver` now publishes
 `/touch/buttons` (sensor_msgs/Joy, `buttons = [button 1, button 2]`).

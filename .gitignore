@@ -19,3 +19,17 @@ tools/calibration/kin_logger
 
 # Large raw recordings: keep them out of git unless trimmed (see data/README.md)
 *.pcap
+
+# LaTeX build artefacts
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.toc
+report/*.lof
+report/*.lot
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/main.pdf

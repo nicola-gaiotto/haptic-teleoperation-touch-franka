@@ -1,0 +1,83 @@
+\chapter{Introduction}\label{ch:intro}
+
+In teleoperation a person moves a hand-held \emph{master} device and a remote \emph{slave} robot
+repeats the motion. If the forces at the robot are also sent back and displayed on the master,
+the teleoperation is called bilateral, and the operator can feel when the robot touches an object
+instead of only seeing it. This matters in tasks where the contact force has to stay small, such
+as grasping soft or fragile objects or, in the medical applications mentioned by the supervisor,
+working close to tissue.
+
+This special assignment builds such a system with hardware available at Aalto University. The
+master is a 3D Systems Touch, a desktop haptic device with a stylus and three motors; the slave
+is a Franka Research~3 (FR3) arm with the Franka Hand gripper. The two are connected through
+ROS~2, so that each part is a separate program that can be tested on its own. The target
+application is a pick-and-place task carried out by teleoperation, in which the operator feels
+the contacts of the robot on the stylus.
+
+\section{Objectives}
+The work was organised in steps agreed with the supervisor, Prof.\ Shankar Deka, and the
+advisor, Kiran Gangadharan Nair Krishnan, at regular meetings. Each step had to work on the real
+hardware before the next one started (\cref{tab:deliverables}). The last step was added by the
+supervisor after the final demonstration.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Steps of the project.}
+  \label{tab:deliverables}
+  \begin{tabularx}{\linewidth}{@{}clXl@{}}
+    \toprule
+    Step & Period & Goal & Section \\
+    \midrule
+    1 & Sept.\ 2026 & Read the pose of the Touch in ROS~2 & \ref{sec:pose} \\
+    2 & Oct.\ 2026 & Command the motors of the Touch from ROS~2 & \ref{sec:usb-driver}, \ref{sec:calibration} \\
+    3 & Oct.\ 2026 & Move the Touch continuously with the keyboard and show it in a GUI & \ref{sec:keyboard} \\
+    4 & Nov.\ 2026 & Keyboard teleoperation of the FR3 with the \code{franky} library & \ref{sec:robot-interface} \\
+    5 & Nov.\ 2026 & Touch $\rightarrow$ FR3 position teleoperation with a clutch & \ref{sec:mapping} \\
+    6 & Nov.\ 2026 & Force feedback from the FR3 to the Touch & \ref{sec:force-feedback} \\
+    7 & Nov.--Dec.\ 2026 & Lower delay, stable contact, stylus buttons, pick and place & \ref{sec:buttons}, \ref{sec:delay}, \ref{sec:admittance} \\
+    8 & Dec.\ 2026 & Effect of an added communication delay & \ref{sec:eval-delay} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Only the position of the stylus is teleoperated; the gripper keeps pointing down. The Touch
+measures six degrees of freedom but has motors on the three arm joints only, so forces can be
+rendered on the stylus but not torques. The robot is commanded through the \code{franky} library
+\citep{franky}, as requested by the advisor, and not through the \code{ros2\_control} stack of
+Franka Robotics.
+
+\section{Contributions}
+The main results of the project are:
+\begin{itemize}
+  \item a ROS~2 driver that commands the Touch directly over USB. On the laptop used for the
+        project, the vendor library sent zero motor current whatever force was requested; the
+        new driver decodes the USB protocol and includes gravity and friction compensation and a
+        force mode calibrated in newtons;
+  \item a teleoperation chain from the stylus to the FR3 with a clutch on a stylus button and the
+        gripper on the other, which follows the stylus with a delay of 60--\SI{70}{\milli\second};
+  \item contact handling on the robot based on a second-order admittance that uses the
+        external force estimated by the FR3 from its joint torque sensors, without a wrist
+        force sensor, and keeps contacts with rigid objects stable at about 10--\SI{13}{\newton};
+  \item position--position force feedback on the stylus, with which the operator feels the
+        contacts and the stylus follows the robot when the robot is pushed by hand;
+  \item a set of tools to calibrate the Touch and analyse the recordings, and the documentation
+        needed to run the system again (Part~\ref{part:manual}).
+\end{itemize}
+
+\section{How to read this document}
+The document has two parts. Part~\ref{part:report} is the project report.
+\Cref{ch:background} introduces bilateral teleoperation and the Touch, and \cref{ch:system}
+gives an overview of the system. \Cref{ch:touch} describes how the Touch was made a ROS~2
+device, \cref{ch:robot} how the robot is teleoperated and how contacts are handled, and
+\cref{ch:eval} the measurements on the final system. \Cref{ch:conclusions} discusses the results
+and the next steps. Part~\ref{part:manual} is a user manual for students who want to use the
+same setup: \cref{ch:setup} describes the hardware and the software of the lab PC,
+\cref{ch:operation} how to run and record a session, and \cref{ch:troubleshooting} the problems
+met and how to calibrate another Touch. The appendices list the parameters, the work log and the
+USB protocol of the Touch.
+
+The numbers in Part~\ref{part:report} are measurements on the hardware unless a source is
+given, and the recordings they come from are named in the text. Statements that no measurement
+supports are marked as hypotheses. Short video clips of the pick and place and of the robot
+pushed by hand are in the README of the repository \citep{repo}, and a clip with the added delay
+is in its \code{docs/10\_final\_system.md}.

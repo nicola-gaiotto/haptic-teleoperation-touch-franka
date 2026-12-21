@@ -1,0 +1,106 @@
+\chapter{Calibration and force rendering of the Touch}\label{ch:touch-calib}
+
+\section{Kinematic model}
+OpenHaptics cannot drive the motors on this system, but it reads the device correctly, so it was
+used read-only as a measuring instrument: a logger recorded at \SI{100}{\hertz} the raw
+encoders, the joint angles and the position computed by OpenHaptics while the stylus was moved by
+hand, and a least-squares fit identified the model
+\begin{equation}
+\begin{aligned}
+  q_i &= c_i\, e_i, \quad c = (-4.112, -4.0803, 4.0749)\times10^{-4}\,\si{\radian}/\text{count},\\
+  r &= L_1\cos q_1 + L_2 \sin q_2,\\
+  x &= -\sin(q_0)\, r + x_0,\quad y = L_1\sin q_1 - L_2\cos q_2 + y_0,\quad z = \cos(q_0)\, r + z_0,
+\end{aligned}
+\end{equation}
+with $L_1 = L_2 = \SI{133.35}{\milli\metre}$ (equal to the ``Arm Length'' reported by the device
+itself) and $(x_0,y_0,z_0) = (0.0, 23.3, -168.3)$\,mm in the OpenHaptics frame. The fit is exact
+(RMS error \SI{0.00}{\milli\metre}); the inkwell encoders give $(0.000, 0.088, -0.066)$\,m, the
+same as \topic{/phantom/pose}. The inverse kinematics is analytic (base angle from
+\code{atan2}, then a planar two-link problem).
+
+\section{Gravity model}
+With $q_2$ an absolute link angle, the gravity load on each motor is modelled as
+$g_i = c_i^\top[\cos q_1, \sin q_1, \sin q_2, \cos q_2]$. The calibration script first records
+the workspace while the arm is moved by hand, then visits up to 16 of the recorded poses,
+reaching each from both sides and averaging the two holding commands to cancel static friction.
+The identified (decoupled) model is
+\begin{equation}
+  g_1 = -239.3\cos q_1 - 78.4\sin q_1, \qquad g_2 = 409.7\sin q_2 + 252.1\cos q_2
+\end{equation}
+in motor command units, predicting $[-252,-25]$ and $[164, 481]$ over the workspace. Poses with
+the second link nearly horizontal need more than 600 units and were rejected. The compensation is
+applied at \SI{85}{\percent}.
+
+\section{Friction}
+\code{friction\_identification.py} holds all joints with a PID and slowly ramps the command of
+one joint in each direction until it breaks away (three repetitions, median). The breakaway
+friction is large compared with the gravity load (\cref{tab:friction}); \SI{50}{\percent} of it is
+compensated in the driver. Without this compensation the keyboard teleoperation of the Touch had
+up to \SI{1.17}{\second} of lag (\cref{ch:keyboard}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Breakaway friction of the Touch joints (motor command units).}
+  \label{tab:friction}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Joint & Breakaway friction & Remark \\
+    \midrule
+    0 (base) & 168 / 194 & left/right asymmetry \\
+    1 & 172 & gravity load about 285 \\
+    2 & 187 & gravity load about 240 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Force mode}
+In \code{force} mode a Cartesian force $F$ at the stylus is mapped to motor commands through the
+transpose of the Jacobian of the kinematic model, computed numerically with respect to the raw
+encoders:
+\begin{equation}
+  \tau_{\mathrm{raw}} = J_{\mathrm{raw}}^\top F,\qquad
+  \tau_i = \frac{\tau_{\mathrm{raw},i}}{|\mathrm{d}q_i/\mathrm{d}e_i|},\qquad
+  u_i = s_i\, k_F\, \tau_i + g_i,
+\end{equation}
+with $s_i$ the motor sign and $k_F$ the force gain, followed by saturation and the thermal
+protection (\cref{ch:safety}). The force is limited in norm, rate limited
+(\SI{20}{\newton\per\second}) and set to zero if no command arrives for \SI{0.1}{\second}.
+With the stylus free, a \SI{0.8}{\newton} force along $+x$, $+y$, $+z$ moved it right, away and up:
+all three directions correct (2026-11-17).
+
+\subsection{Force calibration with a kitchen scale}
+The gain $k_F$ was first estimated (2000 command per \si{\newton\metre}) and then measured on
+2026-11-20: the stylus lay flat on a kitchen scale (\SI{1}{\gram} resolution) under the gimbal and
+the driver requested downward forces. Joint friction holds part of the load while the arm is
+still: with only increasing forces the scale read zero up to \SI{0.75}{\newton} requested. The
+final procedure goes up and then down without returning to zero, so that friction subtracts on
+the way up and adds on the way down, and the mean cancels it (\cref{fig:force-calib}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{force_calibration.pdf}
+  \caption{Force calibration (2026-11-20, two passes). Measured force against the force requested
+    with the estimated gain 2000; the fit gives $k_F = 2000/0.295 \approx 6780$.}
+  \label{fig:force-calib}
+\end{figure}
+
+The fit measured $= 0.295\times$requested $- \SI{0.016}{\newton}$ (RMS residual
+\SI{0.016}{\newton}) gives $k_F \approx 6780$ command per \si{\newton\metre}; friction seen at the
+tip is about $\pm\SI{0.12}{\newton}$. A check with the new gain gave \SI{0.194}{\newton} for
+\SI{0.2}{\newton} and \SI{0.385}{\newton} for \SI{0.4}{\newton} requested. Consequently the forces
+sent to the Touch before this calibration (2026-11-17/19) were about $0.3\times$ the nominal values.
+Only the vertical direction was calibrated; the same gain on joint 0 is a hypothesis.
+
+\placeholder{New kitchen-scale check at 0.7 and 1.0\,N with the command limit 1000 and
+\code{rms\_limit} 750 (table of requested vs measured force, up/down).}
+
+\subsection{Force limits}
+With the original command limit of 600 the maximum force at the stylus was about
+\SI{0.7}{\newton}. After the feedback of 2026-11-24 (``the Touch force is too weak'') the peak
+limit was raised to 1000. Measured with constant upward steps of 0.7, 1.0 and \SI{1.3}{\newton}
+(bag \code{tforce\_1247}): motor~3, which also carries about 320--350 units of gravity
+compensation, reached 984--1000 only for the first 1--2\,s of each step; then the RMS thermal
+protection capped it at 432 ($0.9\times$\code{rms\_limit} 480) for the rest of every step, and the
+operator could not tell the steps apart. The sustained force is therefore limited by the thermal
+protection, not by the peak limit. With the datasheet continuous force of \SI{0.88}{\newton}
+\citep{touchspec}, \code{rms\_limit} was raised to 750 for the later tests.

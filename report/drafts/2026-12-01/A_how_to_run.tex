@@ -1,0 +1,44 @@
+\chapter{How to run}\label{app:run}
+
+On the lab PC (ROS~2 Humble, PREEMPT\_RT kernel). Each block runs in its own terminal; the Touch
+driver and \code{touch\_to\_franka} use the system Python (\code{conda deactivate} first),
+\code{franka\_teleop} the conda environment with \code{franky}.
+
+\begin{lstlisting}[caption={Build}]
+cd ~/franka_ws && source /opt/ros/humble/setup.bash
+colcon build --symlink-install --packages-select touch_raw_driver touch_teleop franka_teleop
+\end{lstlisting}
+
+\begin{lstlisting}[caption={T1: Touch driver}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 run touch_raw_driver touch_raw_driver
+\end{lstlisting}
+
+\begin{lstlisting}[caption={T2: Touch motors on, force mode}]
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/mode std_msgs/msg/String "{data: force}"
+\end{lstlisting}
+
+\begin{lstlisting}[caption={T3: robot node (goes to the home pose, then stays disabled)}]
+source /opt/ros/humble/setup.bash
+conda activate franky_env && source ~/franka_ws/install/setup.bash
+python -m franka_teleop.franka_teleop_node --ros-args \
+  --params-file ~/franka_ws/install/franka_teleop/share/franka_teleop/config/franka_teleop.yaml \
+  -p robot_ip:=172.16.0.2 -p go_home:=true
+\end{lstlisting}
+
+\begin{lstlisting}[caption={T4: coupling node with buttons}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 run franka_teleop touch_to_franka --ros-args \
+  --params-file ~/franka_ws/install/franka_teleop/share/franka_teleop/config/touch_to_franka.yaml \
+  -p buttons_enabled:=true -p pp_enabled:=true
+\end{lstlisting}
+
+\begin{lstlisting}[caption={T5: enable the robot (clutch released), then hold button 1 to move}]
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: true}"
+\end{lstlisting}
+
+The parameters of the final configuration are listed in \cref{app:params}. The repository README
+and \code{docs/} give the complete instructions, including simulation with \code{franky-sim}.

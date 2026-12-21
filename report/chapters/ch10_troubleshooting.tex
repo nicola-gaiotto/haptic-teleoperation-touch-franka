@@ -1,0 +1,117 @@
+\chapter{Troubleshooting and calibration}\label{ch:troubleshooting}
+
+\section{Problems met during the project}\label{sec:troubleshooting}
+\Cref{tab:troubleshooting} lists the problems that occurred in the lab, with the cause found and
+the fix that worked. A cause marked as a hypothesis was not confirmed.
+
+\begingroup\small
+\begin{longtable}{@{}L{4.6cm}L{4.4cm}L{5.8cm}@{}}
+  \caption{Symptoms, causes and fixes.}\label{tab:troubleshooting}\\
+  \toprule
+  Symptom & Cause & Fix \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Symptom & Cause & Fix \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \multicolumn{3}{@{}l}{\emph{Touch}} \\
+  Driver stops with \code{USBError: [Errno 13] Access denied} & no udev rule for the Touch &
+    ask an administrator to add a rule for \code{2988:0304} (\cref{sec:install}) \\
+  A Touch-side node fails at start with an import error & conda \code{base} environment active &
+    \code{conda deactivate}, then source ROS~2 and the workspace again \\
+  Pose is published, but the stylus does not hold itself and no force is felt & motors without
+    power: the power supply was not connected when the driver started &
+    stop the driver, unplug the power supply and the USB cable, connect both again and restart
+    the driver; check that terminal~2 sent \code{enable} and \code{force} \\
+  The stylus sags while moving in \code{position} mode & gravity compensated only in part &
+    raise \code{gravity\_gain} or \code{ki} of the driver a little, one at a time \\
+  The force on the stylus drops after a long contact & thermal protection of the driver &
+    release the contact and wait some seconds; do not raise \code{rms\_limit} without a motor
+    rating \\
+  Free stylus oscillates with the clutch latched & nobody holds the stylus, and the spring of
+    the coupling is too stiff for the delay or for a sharp release & click button~1 once and hold
+    the stylus; release the clutch before letting go of it. For a demonstration with a delay,
+    lower \code{pp\_stiffness} to 50 (\cref{sec:eval-delay}) \\
+  \multicolumn{3}{@{}l}{\emph{Robot}} \\
+  \code{RealtimeException: Running kernel does not have realtime capabilities} & the PC booted
+    the generic kernel & reboot and choose \code{6.8.0-rt8} under \emph{Advanced options} in GRUB;
+    \code{cat /sys/kernel/realtime} must print 1 \\
+  \code{ModuleNotFoundError: No module named 'franky'} & robot node started with the system
+    Python & use the header of the robot terminal (\code{conda activate franky\_env}) \\
+  \code{Move command rejected: cannot start at singular pose} & \hypothesis{arm close to full
+    extension} & restart terminal~3 with \code{go\_home:=true} \\
+  Robot stops, \topic{/franka/status} shows \code{ERROR} with
+    \code{joint\_velocity\_discontinuity} or \code{acceleration\_discontinuity} &
+    velocity step: clutch held while enabling, release while moving fast, settings more reactive
+    than the final ones; a few cases without a known cause &
+    the node has disabled itself and the clutch is released. Call
+    \code{ros2 service call /franka/recover std\_srvs/srv/Trigger}, enable again; if the robot is
+    far from the ready pose, restart terminal~3 with \code{go\_home:=true} \\
+  Robot stops with a collision reflex at about \SI{30}{\newton} & robot pushed into a rigid object
+    or pushed by hand with the contact damping at 2000 & recover as above; for hand pushes use the
+    preset of \cref{sec:presets} \\
+  Robot slow and jerky while carrying an object & weight of the object above the dead band &
+    raise \code{admittance\_deadband\_holding} (\cref{sec:presets}) \\
+  Desk shows the end effector as not connected & Desk indicator only: the gripper worked through
+    \code{franky} & none, if button~2 opens and closes the gripper \\
+  \multicolumn{3}{@{}l}{\emph{ROS~2 and build}} \\
+  \code{ros2} commands hang without output after a crash or Ctrl+C & \hypothesis{stale
+    shared-memory files of Fast DDS} & stop every ROS~2 program, run
+    \code{rm -f /dev/shm/fastrtps\_* /dev/shm/sem.fastrtps\_*} and open new terminals \\
+  \code{colcon build -{}-symlink-install} fails with \code{No such file or directory} after a new
+    file was added & stale build of that package & remove \code{build/<package>} and
+    \code{install/<package>} in the workspace and build again \\
+  The clutch does not engage; the log says the pose is too old & driver or robot node not
+    running & check terminals 1 and 3; the stylus pose must be newer than \SI{0.1}{\second} and
+    the robot pose newer than \SI{0.5}{\second} \\
+\end{longtable}
+\endgroup
+
+\section{Calibrating another Touch}\label{sec:recalibration}
+The calibration of \cref{sec:calibration} belongs to the unit used in the project. Another unit
+needs four steps, in this order, with the scripts in \code{tools/calibration}. The first needs
+OpenHaptics and the Touch Device Driver, so it is done on a computer where they work, such as the
+laptop; the others talk to the device over USB and need the driver to be stopped, except the
+last. The scripts that move the arm send zero current on Ctrl+C. Keep the area around the device
+free while they run.
+
+\subsection{Kinematics}\label{sec:recal-kin}
+OpenHaptics is used read-only: \code{kin\_logger} records the encoders and the position
+computed by OpenHaptics while the stylus is moved by hand, and \code{kin\_fit.py} fits the model
+of \cref{eq:fk} and writes \code{\textasciitilde/.touch\_raw\_driver/kinematics.json}.
+\begin{lstlisting}
+cd tools/calibration
+gcc -o kin_logger kin_logger.c -lHD -lrt -lm -lpthread
+./kin_logger 60          # stylus in the inkwell for 5 s, then move it everywhere
+python3 kin_fit.py kin_log.csv
+\end{lstlisting}
+
+\subsection{Gravity}
+Put the Touch at the edge of the table so that the stylus hangs freely, then run
+\code{python3 gravity\_calibration.py}. In the first phase, \SI{25}{\second} with the motors off,
+move the arm by hand slowly through the whole workspace. In the second phase, after the
+countdown, let go: the arm visits up to 16 of the poses seen in the first phase, each from both
+sides, which takes a few minutes. The model is saved to \code{gravity.json} only if it never
+predicts commands above 550.
+
+\subsection{Friction}
+With the stylus at mid-workspace, run \code{python3 friction\_identification.py} and let go after
+the countdown. The script ramps the command of each joint until it moves, three times per
+direction. Half of the breakaway values goes into \code{friction\_pos} and \code{friction\_neg}
+of \code{touch\_raw\_driver.yaml}.
+
+\subsection{Force gain}\label{sec:recal-force}
+This step needs the kitchen scale and the driver running in \code{force} mode with a higher force
+limit, \code{-p max\_force:=3.0}. Lay the stylus flat on the plate under the gimbal
+(\cref{fig:force-calib}), let go, tare the scale, then run
+\code{python3 force\_calibration.py -{}-out force.csv} and type the reading in grams at each
+step. The script goes up and then down in force, so that the mean of the two readings cancels
+the friction, and prints the corrected gain, which goes into \code{force\_gain}. Check the new
+gain at a few forces: on the unit of this project, 0.7, 1.0 and \SI{1.5}{\newton} requested gave
+0.65, 1.05 and \SI{1.32}{\newton} (\cref{sec:force-mode}).
+
+After a successful calibration, copy the JSON files into \code{calibration/} of the repository,
+so that they are versioned with the code.

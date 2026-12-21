@@ -1,0 +1,235 @@
+\chapter{Connecting the Touch to the Franka Research 3}\label{ch:t2f}
+
+On 10 November 2026 the advisor split the next part of the work into three
+steps: run the Touch and its keyboard teleoperation on the lab PC, write a node that turns the
+stylus position into commands for the robot, and only after that send the robot forces back to
+the Touch. This chapter covers the first two. At that point the robot could already be driven
+with the keyboard through the node \code{franka\_teleop}, which is described in
+\cref{ch:robot-pending}. For this chapter only its interface matters: it starts disabled and
+moves only after a message on \topic{/franka/enable}; it accepts either a velocity on
+\topic{/franka/cmd\_vel} or a Cartesian target on \topic{/franka/target}; it publishes the
+end-effector pose on \topic{/franka/pose} and its state on \topic{/franka/status}; and it applies
+its own speed limit, workspace box and command timeout to whatever it receives.
+
+\section{Running the Touch on the lab PC}\label{sec:lab-pc}
+The lab PC runs ROS~2 Humble instead of Jazzy, and I have no administrator rights on it. The
+steps needed to run the driver there are listed in \cref{tab:lab-pc}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Steps needed to run the Touch on the lab PC (10--17 November 2026).}
+  \label{tab:lab-pc}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Item & What was done \\
+    \midrule
+    Device & \code{lsusb} lists \code{2988:0304 3D Systems Haptic Device}; no vendor software installed \\
+    \code{pyusb} & installed for my user only, \code{python3 -m pip install --user pyusb} (version 1.3.1), since \code{sudo} is not available; \code{numpy} and \code{libusb-1.0} were already present \\
+    USB permissions & the device node belonged to \code{root}, and the driver stopped with \code{USBError: [Errno 13] Access denied}; the advisor added a udev rule for \code{2988:0304} \\
+    Calibration & the JSON files of \cref{ch:calib} copied from the repository to \code{\textasciitilde/.touch\_raw\_driver} \\
+    Build & \code{colcon build --symlink-install} in the workspace \code{\textasciitilde/franka\_ws} \\
+    Python & terminals open with the conda \code{base} environment active; the Touch nodes need the system Python, so \code{conda deactivate} first \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The last row deserves a comment. \code{franky} is installed in a conda environment with
+Python~3.10, which belongs to the advisor's setup and was not to be changed, while the Touch
+driver and the ROS~2 tools use the Python of the system. The two never run in the same process:
+\code{franka\_teleop} runs inside the conda environment, everything else outside it, and they
+exchange only ROS~2 messages. Keeping the robot and the Touch in separate nodes
+(\cref{fig:architecture}), a choice made so that each part could be tested on its own, also
+avoided a conflict between the two Python installations.
+
+With this setup the driver loaded both calibration models and published \topic{/touch/pose} at
+\SI{99.99}{\hertz} with a standard deviation of the period of \SI{0.2}{\milli\second}
+(\code{ros2 topic hz}, 2026-11-17). The keyboard teleoperation of \cref{ch:keyboard} behaved as on
+the laptop, which closed the first of the three steps.
+
+\section{Position mapping}\label{sec:mapping}
+The node \code{touch\_to\_franka} reads the stylus position $p_t$ and the robot position $p_f$
+and computes the target
+\begin{equation}
+  p^\ast = p_{f,0} + s\,R_z(\psi)\,(p_t - p_{t,0}),
+  \label{eq:mapping}
+\end{equation}
+where $p_{t,0}$ and $p_{f,0}$ are the two positions stored when the clutch is engaged, $s$ is a
+scale factor and $R_z(\psi)$ a rotation about the vertical axis. Because the stored positions are
+the ones of the same instant, $p^\ast = p_{f,0}$ at engagement and the robot does not jump,
+wherever the stylus and the robot happen to be. Since the frames have the same orientation
+(\cref{sec:frames}), $\psi = 0$, and $s = 1$ was kept throughout, so the robot moves by the same
+distance as the stylus. Only the position is mapped; the gripper keeps pointing down.
+
+The target is published on \topic{/franka/target} at a fixed rate, \SI{50}{\hertz} in the first
+tests and \SI{100}{\hertz} in the final configuration (\cref{ch:robot-pending}).
+\code{touch\_to\_franka} does not limit the target; the speed limit and the workspace box stay in
+\code{franka\_teleop}, so that the keyboard and the Touch share the same safety layer.
+
+\section{Clutch and interlocks}\label{sec:clutch}
+The stylus covers a much smaller volume than the robot arm (\cref{fig:kin-workspace}), so the
+operator works with a clutch: while it is engaged the robot
+follows the stylus; while it is released the robot stays still and the stylus can be moved back to
+a comfortable position. Engaging again stores new reference positions in \cref{eq:mapping}, so
+large motions are made in several strokes.
+
+\Cref{fig:clutch} shows the states of the clutch. An engagement is refused, with a message in the
+log, if the last \topic{/touch/pose} is older than \SI{0.1}{\second} or the last
+\topic{/franka/pose} older than \SI{0.5}{\second}, because $p_{t,0}$ or $p_{f,0}$ would then be
+stale. Once engaged, the clutch is released automatically when the stylus position stops
+arriving for \SI{0.1}{\second}, when the robot reports an error, and when the robot changes from
+enabled to disabled. After an automatic release the operator has to engage again; nothing is
+re-engaged by the node itself.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      >={Stealth[length=2mm]}, node distance=3.9cm,
+      state/.style={draw,rounded corners=3pt,minimum width=2.2cm,minimum height=0.95cm,
+                    align=center,font=\small,fill=gray!6},
+      lbl/.style={font=\scriptsize,align=center}]
+    \node[state] (rel) {Released};
+    \node[state, left=of rel]  (eng) {Engaged};
+    \node[state, right=of rel] (lat) {Latched};
+    \draw[->] ([yshift=2.5mm]rel.west) -- node[lbl,above]{button 1 pressed\\(pose data fresh)} ([yshift=2.5mm]eng.east);
+    \draw[->] ([yshift=-2.5mm]eng.east) -- node[lbl,below]{button 1 released} ([yshift=-2.5mm]rel.west);
+    \draw[->] ([yshift=2.5mm]rel.east) -- node[lbl,above]{second press $\le$ \SI{0.3}{\second}\\after a short click} ([yshift=2.5mm]lat.west);
+    \draw[->] ([yshift=-2.5mm]lat.west) -- node[lbl,below]{next press} ([yshift=-2.5mm]rel.east);
+    \draw[->,dashed,red!60!black] (eng.south) to[out=-60,in=-150] ([xshift=-4mm]rel.south);
+    \draw[->,dashed,red!60!black] (lat.south) to[out=-120,in=-30] ([xshift=4mm]rel.south);
+    \node[lbl,text=red!60!black,below=1.15cm of rel] {no \topic{/touch/pose} for \SI{0.1}{\second},
+      robot error or robot disabled};
+  \end{tikzpicture}
+  \caption{States of the clutch in \code{touch\_to\_franka}. The dashed transitions are the
+    automatic releases. Every transition to Released sends one zero velocity to
+    \code{franka\_teleop}.}
+  \label{fig:clutch}
+\end{figure}
+
+On every release \code{touch\_to\_franka} also publishes one zero velocity on
+\topic{/franka/cmd\_vel}. \code{franka\_teleop} uses the most recent of its two inputs, so this
+message replaces the last target and the robot decelerates at once, instead of moving on to the
+last target it received. If force rendering on the Touch is active, the force sent to the Touch
+is set to zero in the same step.
+
+In the first tests the clutch was a ROS topic, \topic{/touch\_to\_franka/clutch}, set from a
+terminal with \code{ros2 topic pub}. This was enough to check the mapping, but it needed a free
+hand on the keyboard, and the robot did not stop when the operator let go of the stylus. The
+stylus buttons solved both problems.
+
+\section{Stylus buttons}\label{sec:buttons}
+The Touch has two buttons on the stylus, but the USB protocol of \cref{sec:protocol} did not say
+where their state is reported. The script \code{button\_sniffer.py} sends zero current, records the
+input reports for \SI{40}{\second} and prints every byte that stayed constant during a first
+baseline of \SI{5}{\second}, with the stylus untouched, and changed afterwards. Pressing each
+button three times showed that the buttons are bit~0 of byte~23 (button~1, nearer the tip) and
+bit~0 of byte~25 (button~2) of report~11. No other byte outside the encoders changed. The driver
+now publishes both states on \topic{/touch/buttons} as a \code{sensor\_msgs/Joy} message.
+
+With only two buttons, clutch, open and close cannot each have their own button. The mapping
+chosen was:
+\begin{itemize}
+  \item button~1 is the clutch, held down while moving. The robot follows only while the button is
+        pressed and stops as soon as the operator lets go of it, like a dead-man switch;
+  \item button~2 toggles the gripper. Each press publishes \topic{/franka/gripper}, alternately
+        close and open; \code{franka\_teleop} then calls the grasp or open function of the
+        \code{franky} gripper interface (grasp with a target width of zero, an outer tolerance
+        of \SI{0.1}{\metre} and a force of \SI{20}{\newton}, so that any object narrower than
+        the opening is accepted).
+\end{itemize}
+Omarali et al.\ also couple the master and the robot only while a stylus button is held
+\citep{omarali2019}. A third behaviour was added on 7 December 2026 for the bilateral tests of
+\cref{ch:robot-pending}, in which the stylus has to be left free while the robot is pushed by
+hand: a double click on button~1 (a click shorter than \SI{0.3}{\second} followed by a second
+press within \SI{0.3}{\second}) latches the clutch, and the next press releases it (\cref{fig:clutch}). The latch was used in the recording
+\code{latch1\_1144} of that day, where the clutch stayed engaged with the stylus free through
+eight pushes on the robot.
+
+\placeholder{Close-up photo of the stylus with the two buttons labelled (button~1 = clutch,
+button~2 = gripper).}
+
+\section{First tests on the robot}\label{sec:t2f-results}
+The first coupling test was made on 17 November 2026, with the robot in the Franka ``ready''
+pose, $(0.307, 0.000, 0.487)$\,m. The node was first run with the robot disabled while
+\topic{/franka/target} was printed in a terminal: moving the stylus right, forward and up increased
+the $x$, $y$ and $z$ components of the target, as expected from \cref{sec:frames}. The robot was
+then enabled, with $s = 1$, a workspace box of $\pm\SI{10}{\centi\metre}$ and a speed limit of
+first \SI{2}{\centi\metre\per\second} and then \SI{5}{\centi\metre\per\second}. The operator
+moved the stylus left and back, backward and back, up and back, partly beyond the box. Both runs
+were recorded with \code{ros2 bag record} and analysed with
+\code{touch\_franka\_bag\_report.py}; \cref{fig:t2f-tracking} and \cref{tab:t2f-tracking} show the
+results.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{touch_franka_tracking.pdf}
+  \caption{First Touch $\rightarrow$ FR3 tests with a speed limit of 2 (left) and
+    \SI{5}{\centi\metre\per\second} (right), 2026-11-17. Target computed from the stylus and
+    robot end effector, relative to the ready pose; in the shaded intervals the target is
+    outside the $\pm\SI{10}{\centi\metre}$ box and the robot stops at its edge. Bottom row: distance
+    between the robot and the target clipped to the box.}
+  \label{fig:t2f-tracking}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{First Touch $\rightarrow$ FR3 tests (2026-11-17). Topic rates: \topic{/touch/pose}
+    \SI{100}{\hertz}, \topic{/franka/target} \SI{50}{\hertz}, \topic{/franka/pose}
+    \SI{20}{\hertz}.}
+  \label{tab:t2f-tracking}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    & Limit \SI{2}{\centi\metre\per\second} & Limit \SI{5}{\centi\metre\per\second} \\
+    \midrule
+    Recording length & \SI{50.0}{\second} & \SI{38.6}{\second} \\
+    Target $-$ stylus offset, std ($x,y,z$) & 0.07, 0.07, 0.10\,mm & 0.09, 0.08, 0.12\,mm \\
+    Lag of the robot behind the target ($x,y,z$) & 1.22, 1.52, 1.12\,s & 0.33, 0.33, 0.35\,s \\
+    Distance to the clipped target, mean / p95 / max & 16.2 / 60.1 / 70.7\,mm & 8.1 / 17.4 / 21.9\,mm \\
+    Robot speed, max & \SI{2.1}{\centi\metre\per\second} & \SI{5.2}{\centi\metre\per\second} \\
+    Stylus speed, 95th percentile & \SI{5.7}{\centi\metre\per\second} & \SI{6.0}{\centi\metre\per\second} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The mapping itself behaved as intended. The offset between the target and the stylus stayed
+constant to within about \SI{0.1}{\milli\metre} (standard deviation), so
+\code{touch\_to\_franka} adds no visible distortion. When the target went beyond the box, up to
+\SI{15}{\centi\metre} to the left and \SI{24}{\centi\metre} above the ready pose, the robot
+stopped at the edge of the box and came back with the stylus. With the stylus still, the robot settled
+within about \SI{1}{\milli\metre} of the target, and \topic{/franka/status} reported no error in
+either recording.
+
+The lag, on the other hand, was large: 1.1 to \SI{1.5}{\second} with the \SI{2}{\centi\metre\per\second}
+limit, because the stylus moved at up to about \SI{6}{\centi\metre\per\second} (95th
+percentile) and the robot was at its speed limit most of the time. With the \SI{5}{\centi\metre\per\second} limit the
+lag fell to \SI{0.33}{\second}, the time constant $1/k_p$ of the proportional loop with
+$k_p = \SI{3}{\per\second}$ that \code{franka\_teleop} used at the time. Both causes are on the
+robot side; how the lag was brought below \SI{0.1}{\second} is part of \cref{ch:robot-pending}.
+
+\section{Buttons in use: pick and place}
+The buttons were first used on the robot on 30 November 2026, in a session of
+\SI{685}{\second} recorded as \code{pick1\_1642} (\cref{fig:pick}). The operator held the clutch
+42 times, for 1 to \SI{17}{\second} each, and pressed the gripper button ten times. The gripper
+commands alternated between close and open, one per press, as intended: one test without an
+object and four pick-and-place cycles, in which the objects were grasped, carried and released.
+The robot settings of this session belong to the robot-side work and are given in
+\cref{ch:robot-pending}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{pick_and_place.pdf}
+  \caption{Session \code{pick1\_1642} (2026-11-30): end-effector position, clutch holds with
+    button~1 (shaded) and gripper commands with button~2.}
+  \label{fig:pick}
+\end{figure}
+
+\placeholder{Photo sequence (or frames from a video) of one pick-and-place cycle: approach,
+grasp, transport, release.}
+
+\section{Open points on the Touch side}
+Three aspects of the coupling were left as they are. The scale factor was kept at $s = 1$ in
+all tests; a scale below one would give finer positioning at the cost of more clutch strokes, and
+was not tried. The gimbal of the Touch measures the stylus orientation, but the orientation of the
+gripper is fixed, so the gripper always approaches an object from above with the same
+orientation. The stylus position is not filtered in \code{touch\_to\_franka}: a low-pass filter
+(\code{target\_filter\_tau}) is available but off by default, because it adds a lag of about its
+time constant.

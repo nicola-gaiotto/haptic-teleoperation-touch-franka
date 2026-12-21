@@ -1,0 +1,27 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This report describes a bilateral haptic teleoperation system in which a 3D Systems Touch
+haptic device commands a Franka Research 3 (FR3) robot arm through ROS 2, and the robot's
+interaction with the environment is rendered back on the stylus.
+
+On Linux the vendor library of the Touch read the device correctly but sent zero motor current:
+all \num{4263} motor packets captured while a \SI{1}{\newton} force was commanded carried the
+zero-current value. The USB protocol was therefore decoded and a new ROS 2 driver was written
+that commands the motors directly, with its own kinematic, gravity, friction and force
+calibration and its own safety layer. The stylus buttons were decoded as well and are used as a
+dead-man clutch and as a gripper toggle.
+
+On the robot side, a ROS 2 node drives the FR3 through the \code{franky} library with Cartesian
+velocity commands. Position teleoperation with a clutch was validated on the real robot; the
+teleoperation lag was reduced from about \SI{1.5}{\second} to \SI{0.07}{\second} by retuning the
+loop. Force feedback was implemented first from the robot's external force estimate and later
+as position--position coupling. Rigid contacts initially produced forces up to \SI{36}{\newton}
+and collision reflexes; the internal Cartesian impedance of \code{libfranka} had no measurable
+effect in our setup, so a second-order admittance on the reference trajectory was implemented,
+with compensation of the velocity-dependent error of the force estimate and a soft stop on clutch
+release. With it, contacts with a rigid object stay at \SIrange{12}{15}{\newton} without
+oscillation or reflex. A complete pick-and-place task was carried out by teleoperation.
+
+All results reported here were measured on the lab hardware; statements that are not supported
+by a measurement are marked as hypotheses.

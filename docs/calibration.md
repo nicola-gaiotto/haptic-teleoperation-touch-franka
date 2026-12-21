@@ -101,7 +101,7 @@ predicted over the workspace: motor 1 [-252, -25], motor 2 [+164, +481]
 
 Poses with the second link nearly horizontal need more than 600 and were rejected:
 full compensation everywhere is beyond what the motors can sustain, hence the partial
-compensation (`gravity_gain` ≈ 0.7).
+compensation (`gravity_gain` 0.85 in `touch_raw_driver.yaml`).
 
 ## 3. Friction
 

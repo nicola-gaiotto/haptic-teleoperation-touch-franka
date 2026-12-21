@@ -1,0 +1,218 @@
+\chapter{Operating the system}\label{ch:operation}
+
+\section{The Touch alone}\label{sec:touch-alone}
+The driver can be tried without the robot, on the lab PC or on any computer prepared as in
+\cref{sec:install}. Start it with the stylus in the inkwell: the driver starts disabled, sending
+zero current, and only reads the device.
+
+\begin{lstlisting}[title={Terminal 1: driver}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 launch touch_raw_driver touch_raw_driver.launch.py
+\end{lstlisting}
+
+\begin{lstlisting}[title={Terminal 2: read the pose, switch the motors on, send one target, switch off}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic echo /touch/pose --field pose.position
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/target geometry_msgs/msg/Point "{x: 0.05, y: 0.0, z: 0.0}"
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: false}"
+\end{lstlisting}
+
+The position is in metres in the frame \code{touch\_base} (\cref{sec:frames}); in the inkwell it is
+about $(0.000, 0.088, -0.066)$. After the target the stylus moves \SI{5}{\centi\metre} to the
+right of the workspace centre and holds there. Hold the stylus before switching the motors off,
+because with zero current the arm drops. The \topic{/touch/mode} topic selects \code{position}
+(the default), \code{float} (gravity compensation only, the stylus stays where it is left) or
+\code{force}.
+
+For the keyboard teleoperation of \cref{sec:keyboard}, the launch file starts the driver, the
+node \code{twist\_to\_target}, the control panel and RViz together:
+
+\begin{lstlisting}[title={Keyboard teleoperation of the Touch (three terminals)}]
+# Terminal 1 (Touch-side header): driver, control panel and RViz
+ros2 launch touch_teleop teleop.launch.py
+# Terminal 2 (Touch-side header): motors on, with the stylus held at mid-workspace
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+# Terminal 3 (Touch-side header): keyboard; this window must have the focus
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/touch/cmd_vel
+\end{lstlisting}
+
+In the keyboard window \code{i} and \code{,} move the stylus away and towards the operator,
+\code{j} and \code{l} left and right, \code{t} and \code{b} up and down, and \code{k} stops it. The
+motion continues while the key is held and stops \SI{0.55}{\second} after it is released. In the
+control panel, after a click on its window, the arrow keys move the stylus in the horizontal
+plane and \code{W} and \code{S} up and down while they are held, Space stops it, and buttons
+switch the motors and the mode (\cref{fig:gui}).
+
+\section{Full teleoperation}\label{sec:full-teleop}
+The complete system needs five terminals (\cref{fig:terminals}). All the parameters come from the default file of each
+node and the overlay \code{teleop\_final.yaml}, which holds the final configuration of
+\cref{tab:final-config}. Prepare the hardware as in \cref{sec:before-session}, then start the
+terminals in order.
+
+\begin{lstlisting}[title={Terminal 1: Touch driver (stylus in the inkwell)}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run touch_raw_driver touch_raw_driver --ros-args \
+  --params-file ~/franka_ws/install/touch_raw_driver/share/touch_raw_driver/config/touch_raw_driver.yaml \
+  --params-file $CFG/teleop_final.yaml
+\end{lstlisting}
+
+\begin{lstlisting}[title={Terminal 2: Touch motors on, force mode}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /touch/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /touch/mode std_msgs/msg/String "{data: force}"
+\end{lstlisting}
+
+\begin{lstlisting}[title={Terminal 3: robot node; the robot moves slowly to the ready pose, then waits disabled}]
+source /opt/ros/humble/setup.bash
+conda activate franky_env && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+python -m franka_teleop.franka_teleop_node --ros-args \
+  --params-file $CFG/franka_teleop.yaml --params-file $CFG/teleop_final.yaml \
+  -p robot_ip:=172.16.0.2 -p go_home:=true
+\end{lstlisting}
+
+\begin{lstlisting}[title={Terminal 4: coupling node (stylus to robot, force on the stylus)}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+CFG=~/franka_ws/install/franka_teleop/share/franka_teleop/config
+ros2 run franka_teleop touch_to_franka --ros-args \
+  --params-file $CFG/touch_to_franka.yaml --params-file $CFG/teleop_final.yaml
+\end{lstlisting}
+
+\begin{lstlisting}[title={Terminal 5: enable the robot (first line) and, at the end, disable it (second line)}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once -w 1 /franka/enable std_msgs/msg/Bool "{data: false}"
+\end{lstlisting}
+
+\paragraph{All terminals with one command.} The script \code{tools/lab/start\_session.sh} opens
+the five terminals above, each with its title and environment. Terminal~3 waits for Enter before
+the robot node starts and moves to the ready pose. The script never enables the robot: in
+terminal~5 the enable command is already in the history, so press Up and then Enter (Up twice
+gives the disable command). With \code{-{}-record NAME} it also opens the recording terminal of
+\cref{sec:recording}, and \code{-{}-dry-run} only prints the commands. The defaults (workspace,
+ROS~2 setup, conda environment, robot address) are those of the lab PC, and the script needs
+\code{gnome-terminal}.
+
+\begin{lstlisting}[title={Any terminal: open the five terminals, plus a recording named run}]
+cd ~/franka_ws/src/haptic-teleoperation-touch-franka
+tools/lab/start_session.sh --record run
+\end{lstlisting}
+
+The move to the ready pose in terminal~3 took about \SI{14}{\second}. Do not hold button~1 while
+enabling the robot. Once the robot is enabled, the stylus buttons work as follows
+(\cref{fig:stylus-buttons}):
+\begin{itemize}
+  \item \emph{Button~1 held}: the robot follows the stylus, about 60--\SI{70}{\milli\second}
+        behind. Release it to stop the robot and bring the stylus back to a comfortable
+        position, then press it again to continue from there.
+  \item \emph{Button~1, quick double click}: the clutch stays engaged with the stylus free, for
+        the hand-push demonstration (\cref{sec:presets}). The next press releases it.
+  \item \emph{Button~2}: closes the gripper, or opens it if it is closed. The gripper closes on
+        any object narrower than its opening; the log of terminal~3 says when nothing was
+        grasped.
+\end{itemize}
+
+In contact the steady force stays below about \SI{13}{\newton} (\SI{17}{\newton} while an
+object is held), however far the stylus is pushed, and the stylus pushes back on the hand. Short
+peaks at impact can be higher, up to \SI{18}{\newton} on the bin. The topic \topic{/franka/status} gives the state of the robot node (\code{disabled},
+\code{enabled} or \code{ERROR:} followed by the message of the robot), and
+\topic{/touch\_to\_franka/status} the state of the clutch.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{photos/terminals_session.png}
+  \caption{The terminals of a teleoperation session. Top, from the left: driver
+    (terminal~1), robot node after the move to the ready pose (terminal~3), robot enabled
+    (terminal~5). Bottom: Touch motors on in force mode (terminal~2) and \code{touch\_to\_franka}
+    (terminal~4).}
+  \label{fig:terminals}
+\end{figure}
+
+\paragraph{Shutting down.} Release button~1 and disable the robot (second line of terminal~5).
+Stop terminals 4 and 3 with Ctrl+C. Hold the stylus, switch the Touch motors off
+(\code{/touch/enable} false) and put the stylus in the inkwell; then stop the driver with Ctrl+C,
+which sends zero current before exiting. Finally, in Desk, lock the joints and deactivate FCI.
+
+\section{Recording and analysing a session}\label{sec:recording}
+The results on the robot in Part~\ref{part:report} come from recordings made with
+\code{ros2 bag record} in a sixth terminal while the system runs. The recording is a folder created in the current
+directory; its name, here \code{run}, is followed by the time of day.
+
+\begin{lstlisting}[title={Terminal 6: recording (Ctrl+C to stop)}]
+conda deactivate
+source /opt/ros/humble/setup.bash && source ~/franka_ws/install/setup.bash
+ros2 bag record -o run_$(date +%H%M) /touch/pose /touch/buttons /franka/target /franka/pose \
+  /franka/reference /franka/wrench_ext /touch/force /touch/force_rendered /touch/motor_cmd \
+  /touch_to_franka/target_local
+\end{lstlisting}
+
+The scripts in \code{tools/analysis} read the recordings directly and do not need ROS~2, only
+Python with \code{numpy} and \code{matplotlib}:
+\begin{itemize}
+  \item \code{final\_tracking\_figures.py <bag> <out\_dir>}: delay per axis, error against speed
+        and error distribution in free motion (\cref{fig:tracking,fig:delay-speed});
+  \item \code{delay\_figures.py <dir> <out\_dir>}: the figures of the time-delay study, from a
+        folder with the \code{dly\_*} and \code{rel\_*} recordings (\cref{sec:eval-delay});
+  \item \code{delay\_video\_figure.py <video> <bag> <out\_dir>}: video frames next to the stylus
+        and robot positions (\cref{fig:delay-video}); it needs \code{ffmpeg};
+  \item \code{touch\_franka\_bag\_report.py}: topic rates, offset and lag per axis, robot and
+        stylus speed, with an optional plot.
+\end{itemize}
+
+\section{Changing parameters}\label{sec:params}
+A parameter can be changed while the node runs, for example
+\begin{lstlisting}
+ros2 param set /franka_teleop admittance_velocity_ff 0.0
+ros2 param get /touch_to_franka pp_stiffness
+\end{lstlisting}
+The driver and the two nodes read most parameters at every cycle, so the change acts at once.
+The rates and the scale of the mapping are read only at start-up and need a restart, with the new
+value given as \code{-p name:=value} at the end of the command. A value that should become the
+default goes into \code{teleop\_final.yaml}, followed by a build (\cref{sec:build}).
+\Cref{app:params} lists the parameters and their values.
+
+\subsection{Presets}\label{sec:presets}
+\begin{itemize}
+  \item \emph{Normal use and pick and place}: \code{teleop\_final.yaml} as it is.
+  \item \emph{Hand-push demonstration} (\cref{sec:eval-push}): \code{admittance\_velocity\_ff} 0
+        and \code{admittance\_contact\_damping} 300 in \code{franka\_teleop}. With the normal
+        damping of 2000 the robot yields only about \SI{1}{\centi\metre\per\second} to a push,
+        the force reaches \SI{30}{\newton} and the FR3 stops with a reflex. Go back to the
+        normal values before touching rigid objects, on which a damping of 300 bounced
+        (\cref{sec:eval-contact}).
+  \item \emph{Added delay} (\cref{sec:eval-delay}): \code{delay\_forward} and
+        \code{delay\_backward} of \code{touch\_to\_franka}, in seconds, 0 by default. Release the
+        clutch before changing them, and keep the stylus in your hand while a delay is set.
+  \item \emph{Heavier objects}: the dead band while holding is \SI{9}{\newton}, enough for the
+        \SI{0.5}{\kilo\gram} bag. If the robot becomes slow and jerky while carrying a heavier
+        object, raise \code{admittance\_deadband\_holding} to about the weight in newtons plus
+        \SI{3}{\newton}.
+\end{itemize}
+
+\section{Safety rules}\label{sec:safety-rules}
+\begin{itemize}
+  \item Keep the emergency stop of the FR3 within reach in every session and the area around the
+        robot clear.
+  \item Start every session from the ready pose (\code{go\_home:=true}). Far from it, with the arm
+        almost extended, the robot refused commands or stopped with reflexes.
+  \item There is no workspace limit. The admittance bounds the force in contact, and the robot
+        stops with a reflex at about \SI{30}{\newton}; fragile objects still need care.
+  \item Do not hold button~1 while enabling the robot.
+  \item Release the clutch before letting go of the stylus: let go of button~1, or click it once
+        if the clutch is latched.
+  \item The clutch is latched on purpose only for the hand-push demonstration, where the stylus
+        moves by itself when the robot is pushed. Keep a hand near it; if it starts to
+        oscillate, click button~1 once.
+  \item Start the Touch with the stylus in the inkwell and hold the stylus when the motors are
+        switched off. Stop the driver with Ctrl+C, never with \code{kill -9}, which would skip
+        the zero-current shutdown. Unplugging the power supply of the Touch stops its motors at
+        once.
+\end{itemize}
