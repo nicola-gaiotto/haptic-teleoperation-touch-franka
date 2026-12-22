@@ -49,7 +49,7 @@ the clutch, button 2 opens and closes the gripper.
 | Force felt on the stylus | up to about 1.3 N (1.5 N commanded) |
 | Demo run | 255 s with tracking, clutch and pick and place, no robot fault |
 | Pick and place | a cloth from the table and a 0.5 kg bag |
-| Added delay, 0–500 ms each way | stable in normal use; robot lag = added delay + 40–50 ms ([details](docs/10_final_system.md#time-delay-2026-12-15-2026-12-17)) |
+| Added delay, 0–500 ms each way | stable in normal use; robot lag = added delay + 40–50 ms ([details](docs/10_final_system.md#time-delay-2026-12-15-to-2026-12-18)) |
 
 ![Tracking of the stylus by the FR3](docs/media/final_A_tracking_timeseries.png)
 
@@ -199,7 +199,7 @@ Development PC setup (Ubuntu 24.04, ROS 2 Jazzy, OpenHaptics):
 
 | Document | Content |
 |---|---|
-| [Report](report/) | Project report and user manual (LaTeX source; the PDF is the artifact of the *Build report PDF* workflow) |
+| [Report](report/) | Project report and user manual: PDF attached to the [latest release](https://github.com/nicola-gaiotto/haptic-teleoperation-touch-franka/releases/latest), LaTeX source in report/ (also built by the *Build report PDF* workflow) |
 | [Final system](docs/10_final_system.md) | How it works, final configuration, how to run it, results, future work |
 | [Setup](docs/00_setup.md) | Development PC: Ubuntu 24.04, ROS 2 Jazzy, 3D Systems software, udev |
 | Steps [01](docs/01_deliverable1_pose_reading.md)–[09](docs/09_admittance_contact.md) | Development log (see the status table) |
