@@ -9,7 +9,7 @@ ros2 launch touch_raw_driver touch_raw_driver.launch.py     # with config/touch_
 ros2 run touch_raw_driver touch_raw_driver                  # with the defaults in the code
 ```
 
-- Interface (topics, frame): see the main [README](../../README.md#ros-2-interface-of-touch_raw_driver).
+- Interface (topics, frame): see the main [README](../../README.md#ros-2-interface).
 - Design and results: [docs/02_deliverable2_motor_control.md](../../docs/02_deliverable2_motor_control.md).
 - Calibration files: [docs/calibration.md](../../docs/calibration.md).
 - Safety: [docs/safety.md](../../docs/safety.md).
